@@ -58,7 +58,8 @@ web/          React SPA
 
 extension/    Chrome MV3 extension — see extension/README.md
 
-scripts/      Windows dev-launch scripts (start-dev.bat/.ps1, stop-dev.bat)
+scripts/      Dev-launch scripts: start-dev.bat/.ps1, stop-dev.bat (Windows);
+              start-dev.sh, stop-dev.sh (Mac/Linux)
 assets/       Source logo/branding assets
 Caddyfile     Optional local reverse proxy config
 spec.md       Full as-built technical spec
@@ -67,9 +68,18 @@ spec.md       Full as-built technical spec
 ## Prerequisites
 
 - Node.js 18+ and npm
-- A SQLite-capable environment (bundled via `better-sqlite3`, no separate install needed)
+- A SQLite-capable environment (bundled via `better-sqlite3`, no separate install
+  needed — but it's a native module, so it compiles for your platform on
+  `npm install`. That needs standard C++ build tools present: Xcode Command Line
+  Tools on macOS (`xcode-select --install`), `build-essential` on Linux
+  (Debian/Ubuntu: `sudo apt install build-essential python3`), or the Visual Studio
+  Build Tools on Windows (usually already present if you have Node installed via
+  nvm-windows/installer).
 - An Azure OpenAI (or other OpenAI-compatible) deployment
 - An [Apify](https://apify.com) account and API token, for Instagram scraping
+- (Optional) [Caddy](https://caddyserver.com/docs/install), only if you want the
+  `nucleus.local` local-domain proxy — see
+  [Optional: local domains via Caddy](#optional-local-domains-via-caddy)
 
 ## Setup
 
@@ -107,42 +117,71 @@ VITE_API_BASE_URL=http://localhost:3000
 
 ## Running it
 
-**Everything at once** (backend, web, and the Caddy proxy) from the repo root:
+The app itself (Node backend + Vite frontend) is fully cross-platform. The only
+platform-specific piece is the optional Caddy proxy step, so the root `dev` command
+comes in two flavors:
 
-```
-npm run dev
-```
+| Platform    | Command |
+|-------------|---------|
+| Windows     | `npm run dev` |
+| Mac / Linux | `npm run dev:unix` |
 
-Stop everything on the ports Nucleus uses:
+Both run backend, web, and the Caddy proxy together via `concurrently`. The only
+difference is how each resolves the `caddy` binary — Windows uses a hardcoded WinGet
+install path, Mac/Linux expects `caddy` to already be on `PATH` (see
+[Optional: local domains via Caddy](#optional-local-domains-via-caddy) for install
+instructions).
+
+Stop everything on the ports Nucleus uses (works the same on every platform, via the
+`kill-port` package):
 
 ```
 npm run stop
 ```
 
-**Individually**, if you only need one side:
+**Individually**, if you only need one side — identical on every platform:
 
 ```
 cd backend && npm run dev     # tsx watch, :3000
 cd web && npm run dev         # vite, :5173
 ```
 
-**Windows shortcut scripts** (`scripts/`): `start-dev.bat` launches everything in the
-background and writes logs to `dev.log` / `dev-error.log` at the repo root; close the
-console window freely, the servers keep running. `stop-dev.bat` shuts them down.
+**Shortcut scripts** (`scripts/`), for launching everything in the background without
+keeping a terminal window open — logs go to `dev.log` / `dev-error.log` at the repo root:
+
+- **Windows**: `scripts\start-dev.bat` (or `start-dev.ps1` directly). Close the console
+  window freely, the servers keep running. `scripts\stop-dev.bat` shuts them down.
+- **Mac / Linux**: `./scripts/start-dev.sh`. Close the terminal freely, the servers keep
+  running. `./scripts/stop-dev.sh` shuts them down. Both call `npm run dev:unix` /
+  `npm run stop` under the hood — same commands as above, just detached and logged. If
+  you haven't already, make them executable once: `chmod +x scripts/*.sh`.
 
 ### Optional: local domains via Caddy
 
 The root `Caddyfile` proxies `http://nucleus.local` → the web app and
 `http://api.nucleus.local` → the backend, so you can browse to a real hostname instead
-of `localhost:5173`. It's already wired into `npm run dev`. To use it, point those
-hostnames at `127.0.0.1` in your hosts file:
+of `localhost:5173`. It's already wired into `npm run dev` / `npm run dev:unix`.
+
+To use it:
+
+1. Install Caddy and make sure it's on your `PATH`:
+   - **Windows**: `winget install CaddyServer.Caddy` (the root `dev` script points at
+     the WinGet install location directly, so no extra `PATH` setup needed)
+   - **macOS**: `brew install caddy`
+   - **Linux**: see the [official install instructions](https://caddyserver.com/docs/install)
+     for your distro's package manager, or download a static binary and put it on `PATH`
+2. Point the local hostnames at `127.0.0.1` in your hosts file (`/etc/hosts` on
+   Mac/Linux, `C:\Windows\System32\drivers\etc\hosts` on Windows — editing it requires
+   admin/root):
 
 ```
 127.0.0.1  nucleus.local
 127.0.0.1  api.nucleus.local
 ```
 
-This step is optional — `localhost:5173` works fine without it.
+This step is optional — `localhost:5173` works fine without it. If you skip it, Caddy
+will just fail to bind and you can ignore that log line, or drop the `,proxy` command
+from the `dev`/`dev:unix` script if it bothers you.
 
 ### Browser extension
 
