@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Save to Nucleus",
+  "version": "1.0.0",
+  "description": "Push the current tab's URL to Nucleus for sorting.",
+  "permissions": ["activeTab"],
+  "host_permissions": ["http://localhost:3000/*"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Save this page to Nucleus"
+  }
+}
