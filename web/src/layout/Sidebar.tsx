@@ -1,5 +1,5 @@
 import { useNavigate, useLocation } from "react-router-dom";
-import { PanelLeft, Plus, Home, Sparkles, Brain, Settings } from "lucide-react";
+import { Plus, Home, Sparkles, Brain, Settings } from "lucide-react";
 import "./Sidebar.css";
 
 interface SidebarIconButtonProps {
@@ -44,8 +44,8 @@ export function Sidebar({ collapsed, onToggleCollapsed }: SidebarProps) {
     <nav className={`sidebar${collapsed ? "" : " is-expanded"}`} aria-label="Primary">
       <div className="sidebar-group">
         <SidebarIconButton
-          label={collapsed ? "Nucleus" : "Nucleus"}
-          icon={<PanelLeft size={18} />}
+          label="Nucleus"
+          icon={<img src="/assets/nucleus-logo.png" alt="" className="sidebar-logo" />}
           className="is-collapse"
           onClick={onToggleCollapsed}
         />
