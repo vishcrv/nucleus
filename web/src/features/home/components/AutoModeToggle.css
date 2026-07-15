@@ -1,0 +1,61 @@
+.auto-mode-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.auto-mode-switch {
+  position: relative;
+  flex-shrink: 0;
+  width: 36px;
+  height: 20px;
+  border-radius: 999px;
+  border: none;
+  background: var(--nc-surface);
+  cursor: pointer;
+  transition: background var(--nc-transition-fast);
+}
+
+.auto-mode-switch:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.auto-mode-switch.is-on {
+  background: var(--nc-accent);
+}
+
+.auto-mode-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #ffffff;
+  transition: transform var(--nc-transition-fast);
+}
+
+.auto-mode-switch.is-on .auto-mode-knob {
+  transform: translateX(16px);
+  /* On-track is now white (accent); darken the knob so it stays visible. */
+  background: #050505;
+}
+
+.auto-mode-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.auto-mode-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--nc-text-secondary);
+}
+
+.auto-mode-hint {
+  font-size: 12px;
+  color: var(--nc-muted);
+}

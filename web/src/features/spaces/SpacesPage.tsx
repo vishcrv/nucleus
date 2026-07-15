@@ -1,0 +1,167 @@
+import { useEffect, useMemo, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api } from "../../lib/api";
+import type { Space } from "../../types";
+import { SpacesSearchBar } from "./components/SpacesSearchBar";
+import { SortDropdown } from "./components/SortDropdown";
+import { SpaceGrid } from "./components/SpaceGrid";
+import { EmptyState } from "./components/EmptyState";
+import { CreateSpaceModal } from "./components/CreateSpaceModal";
+import type { SpaceSortOption } from "./types";
+import "./SpacesPage.css";
+
+export function SpacesPage() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+
+  const { data: spaces, isLoading, isError } = useQuery({
+    queryKey: ["spaces"],
+    queryFn: api.getSpaces,
+  });
+
+  const [search, setSearch] = useState("");
+  const [sort, setSort] = useState<SpaceSortOption>("last_updated");
+  const [favorites, setFavorites] = useState<Set<string>>(new Set());
+  const [archived, setArchived] = useState<Set<string>>(new Set());
+  const [modalTarget, setModalTarget] = useState<Space | null | "new">(null);
+
+  useEffect(() => {
+    if ((location.state as { openCreate?: boolean } | null)?.openCreate) {
+      setModalTarget("new");
+      navigate(location.pathname, { replace: true, state: null });
+    }
+  }, [location, navigate]);
+
+  const createMutation = useMutation({
+    mutationFn: (data: { name: string; description: string }) =>
+      api.createSpace({ name: data.name, description: data.description || undefined }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["spaces"] });
+      setModalTarget(null);
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: { name: string; description: string } }) =>
+      api.updateSpace(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["spaces"] });
+      setModalTarget(null);
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => api.deleteSpace(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["spaces"] });
+    },
+  });
+
+  function closeModal() {
+    setModalTarget(null);
+    createMutation.reset();
+    updateMutation.reset();
+  }
+
+  function toggleFavorite(id: string) {
+    setFavorites((prev) => {
+      const next = new Set(prev);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
+  }
+
+  function toggleArchive(id: string) {
+    setArchived((prev) => {
+      const next = new Set(prev);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
+  }
+
+  const visibleSpaces = useMemo(() => {
+    if (!spaces) return [];
+    const query = search.trim().toLowerCase();
+
+    const filtered = spaces.filter((space) => {
+      if (archived.has(space.id)) return false;
+      if (query && !space.name.toLowerCase().includes(query)) return false;
+      return true;
+    });
+
+    const sorted = [...filtered];
+    switch (sort) {
+      case "name":
+        sorted.sort((a, b) => a.name.localeCompare(b.name));
+        break;
+      case "recently_created":
+        sorted.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+        break;
+      case "favorites":
+        sorted.sort((a, b) => Number(favorites.has(b.id)) - Number(favorites.has(a.id)));
+        break;
+      case "last_updated":
+      default:
+        sorted.sort(
+          (a, b) =>
+            new Date(b.updated_at ?? b.created_at).getTime() -
+            new Date(a.updated_at ?? a.created_at).getTime(),
+        );
+        break;
+    }
+    return sorted;
+  }, [spaces, search, sort, archived, favorites]);
+
+  const editingSpace = modalTarget && modalTarget !== "new" ? modalTarget : null;
+
+  return (
+    <div className="spaces-page">
+      <header className="spaces-header">
+        <h1 className="spaces-title">Spaces</h1>
+        <div className="spaces-toolbar">
+          <SpacesSearchBar value={search} onChange={setSearch} />
+          <SortDropdown value={sort} onChange={setSort} />
+          <button type="button" className="btn-primary btn-sm" onClick={() => setModalTarget("new")}>
+            New Space
+          </button>
+        </div>
+      </header>
+
+      {isLoading && <p className="spaces-status">Loading spaces…</p>}
+      {isError && <p className="spaces-status">Couldn't load spaces. Is the backend running?</p>}
+
+      {!isLoading && !isError && visibleSpaces.length === 0 && (
+        <EmptyState onCreate={() => setModalTarget("new")} />
+      )}
+
+      {!isLoading && !isError && visibleSpaces.length > 0 && (
+        <SpaceGrid
+          spaces={visibleSpaces}
+          favorites={favorites}
+          onToggleFavorite={toggleFavorite}
+          onEdit={(space) => setModalTarget(space)}
+          onArchive={toggleArchive}
+          onDelete={(id) => deleteMutation.mutate(id)}
+        />
+      )}
+
+      {modalTarget && (
+        <CreateSpaceModal
+          space={editingSpace}
+          submitting={createMutation.isPending || updateMutation.isPending}
+          error={createMutation.isError || updateMutation.isError}
+          onClose={closeModal}
+          onSubmit={(data) => {
+            if (editingSpace) {
+              updateMutation.mutate({ id: editingSpace.id, data });
+            } else {
+              createMutation.mutate(data);
+            }
+          }}
+        />
+      )}
+    </div>
+  );
+}

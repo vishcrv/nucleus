@@ -1,0 +1,57 @@
+import type { Item } from "../../../types";
+import { PlatformBadge } from "./PlatformBadge";
+import { ThumbImage } from "./ThumbImage";
+import { ItemOverflowMenu } from "./ItemOverflowMenu";
+import { formatRelativeTime } from "../../../lib/relativeTime";
+import "./ItemCard.css";
+
+interface ItemCardProps {
+  item: Item;
+  onOpen?: (item: Item) => void;
+  onEdit?: (item: Item) => void;
+  onMove?: (item: Item) => void;
+  onArchive?: (item: Item) => void;
+  onDelete?: (item: Item) => void;
+}
+
+export function ItemCard({ item, onOpen, onEdit, onMove, onArchive, onDelete }: ItemCardProps) {
+  const hasMenu = onEdit || onMove || onArchive || onDelete;
+  const archived = item.status === "archived";
+
+  return (
+    <div className={`item-card${archived ? " is-archived" : ""}`}>
+      <button type="button" className="item-card-link" onClick={() => onOpen?.(item)}>
+        <div className="item-card-thumb">
+          <ThumbImage
+            src={item.thumbnail}
+            alt={item.caption ? item.caption.slice(0, 80) : `${item.platform} preview`}
+          />
+          <PlatformBadge platform={item.platform} url={item.url} />
+          {archived && <span className="item-card-archived-badge">Archived</span>}
+        </div>
+
+        <div className="item-card-body">
+          <p className="item-card-caption">{item.caption ?? "No caption"}</p>
+          <p className="item-card-author">{item.author ?? " "}</p>
+          <div className="item-card-footer">
+            <span>{item.media_type}</span>
+            <span aria-hidden="true">·</span>
+            <span>{formatRelativeTime(item.saved_at)}</span>
+          </div>
+        </div>
+      </button>
+
+      {hasMenu && (
+        <div className="item-card-menu">
+          <ItemOverflowMenu
+            archived={archived}
+            onEdit={() => onEdit?.(item)}
+            onMove={() => onMove?.(item)}
+            onArchive={() => onArchive?.(item)}
+            onDelete={() => onDelete?.(item)}
+          />
+        </div>
+      )}
+    </div>
+  );
+}

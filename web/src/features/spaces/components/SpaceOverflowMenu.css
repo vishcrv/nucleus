@@ -1,0 +1,74 @@
+.space-overflow {
+  position: relative;
+}
+
+.space-overflow-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--nc-text-secondary);
+  cursor: pointer;
+  transition: background var(--nc-transition-fast);
+}
+
+.space-overflow-trigger:hover {
+  background: var(--nc-hover);
+}
+
+.space-overflow-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 220px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border-radius: var(--nc-radius-md);
+  background: rgba(24, 24, 27, 0.82);
+  backdrop-filter: var(--nc-glass-blur);
+  -webkit-backdrop-filter: var(--nc-glass-blur);
+  border: 1px solid var(--nc-glass-border);
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.35);
+  z-index: 20;
+  animation: overflow-menu-in var(--nc-transition-fast);
+}
+
+@keyframes overflow-menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.space-overflow-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  padding: 9px 10px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--nc-text-secondary);
+  font-size: 14px;
+  cursor: pointer;
+  transition: background var(--nc-transition-fast);
+}
+
+.space-overflow-menu button:hover {
+  background: var(--nc-hover);
+}
+
+.space-overflow-menu button.is-danger {
+  color: var(--nc-danger);
+}

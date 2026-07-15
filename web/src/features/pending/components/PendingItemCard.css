@@ -1,0 +1,136 @@
+.pending-item-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--nc-radius-lg);
+  background: var(--nc-card);
+  backdrop-filter: var(--nc-glass-blur);
+  -webkit-backdrop-filter: var(--nc-glass-blur);
+  border: 1px solid var(--nc-glass-border);
+}
+
+/* While the space picker / custom input is open (it holds focus), lift the whole
+   card above its siblings so the dropdown isn't hidden behind the card below.
+   Needed because backdrop-filter makes each card its own stacking context. */
+.pending-item-card:focus-within {
+  position: relative;
+  z-index: 20;
+}
+
+.pending-item-delete {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 999px;
+  background: rgba(26, 26, 26, 0.75);
+  color: var(--nc-text);
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.4);
+  cursor: pointer;
+  transition: background var(--nc-transition-fast), color var(--nc-transition-fast);
+}
+
+.pending-item-delete:hover:not(:disabled) {
+  background: rgba(26, 26, 26, 0.95);
+  color: var(--nc-danger);
+}
+
+.pending-item-delete:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.pending-item-thumb {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  /* Prevent a tall/portrait image from stretching this flex item past its
+     aspect ratio (flex items default to min-height: auto). */
+  flex-shrink: 0;
+  background: var(--nc-surface);
+  border-radius: var(--nc-radius-lg) var(--nc-radius-lg) 0 0;
+  overflow: hidden;
+}
+
+.pending-item-thumb img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.pending-item-thumb .platform-badge {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+}
+
+.pending-item-open {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: rgba(26, 26, 26, 0.75);
+  color: var(--nc-text);
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.4);
+  transition: background var(--nc-transition-fast);
+}
+
+.pending-item-open:hover {
+  background: rgba(26, 26, 26, 0.95);
+}
+
+.pending-item-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px 14px;
+}
+
+.pending-item-caption {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--nc-text-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  /* Always reserve two lines so caption length doesn't change card height. */
+  height: 42px;
+}
+
+.pending-item-author {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--nc-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  /* Reserve one line even when the author is empty, so cards stay uniform. */
+  min-height: 18px;
+}
+
+.pending-item-footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--nc-font-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--nc-muted);
+}
+

@@ -1,0 +1,26 @@
+.items-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  /* Cards size to their own (now fixed) height instead of stretching to match
+     the tallest card in the row. */
+  align-items: start;
+}
+
+@media (max-width: 1300px) {
+  .items-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (max-width: 900px) {
+  .items-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .items-grid {
+    grid-template-columns: 1fr;
+  }
+}

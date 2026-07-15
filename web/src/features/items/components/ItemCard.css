@@ -1,0 +1,134 @@
+.item-card {
+  position: relative;
+}
+
+.item-card-link {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  border-radius: var(--nc-radius-lg);
+  background: var(--nc-card);
+  backdrop-filter: var(--nc-glass-blur);
+  -webkit-backdrop-filter: var(--nc-glass-blur);
+  border: 1px solid var(--nc-glass-border);
+  overflow: hidden;
+  text-decoration: none;
+  color: inherit;
+  transition: transform var(--nc-transition-fast), border-color var(--nc-transition-fast);
+}
+
+.item-card-link:hover,
+.item-card-link:focus-visible {
+  transform: translateY(-2px);
+  border-color: var(--nc-hover);
+  outline: none;
+}
+
+.item-card-menu {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 10;
+}
+
+/* Archived items: dimmed, desaturated thumbnail, and a clear badge. */
+.item-card.is-archived .item-card-link {
+  opacity: 0.6;
+}
+
+.item-card.is-archived .item-card-thumb img {
+  filter: grayscale(1);
+}
+
+.item-card.is-archived:hover .item-card-link {
+  opacity: 0.85;
+}
+
+.item-card-archived-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(5, 5, 5, 0.72);
+  border: 1px solid var(--nc-glass-border);
+  color: var(--nc-text-secondary);
+  font-family: var(--nc-font-mono);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.item-card-thumb {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  /* Prevent a tall/portrait image from stretching this flex item past its
+     aspect ratio (flex items default to min-height: auto). */
+  flex-shrink: 0;
+  background: var(--nc-surface);
+  overflow: hidden;
+}
+
+.item-card-thumb img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.item-card-thumb .platform-badge {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+}
+
+.item-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px 12px;
+}
+
+.item-card-caption {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--nc-text-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  /* Always reserve two lines so 1-line and 2-line captions produce the same
+     card height. */
+  height: 42px;
+}
+
+.item-card-author {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--nc-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  /* Reserve one line even when the author is empty, so cards stay uniform. */
+  min-height: 18px;
+}
+
+.item-card-footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--nc-font-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--nc-muted);
+}

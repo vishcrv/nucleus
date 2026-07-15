@@ -1,0 +1,17 @@
+.pending-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(255, 200, 87, 0.12);
+  color: #e8b94f;
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 500;
+  transition: background var(--nc-transition-fast);
+}
+
+.pending-pill:hover {
+  background: rgba(255, 200, 87, 0.2);
+}

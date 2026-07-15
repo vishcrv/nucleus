@@ -1,0 +1,189 @@
+.skill-detail-dialog {
+  /* Fixed rectangle, centered, always within the viewport. The .md content
+     scrolls inside; the header/close stay pinned. */
+  width: min(940px, calc(100vw - 32px));
+  height: min(640px, calc(100dvh - 32px));
+  position: relative;
+  padding: 24px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.skill-detail-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 2;
+}
+
+.skill-detail-grid {
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  grid-template-rows: minmax(0, 1fr);
+  gap: 24px;
+  flex: 1;
+  min-height: 0;
+}
+
+/* ---- Left: name + description + tags ---- */
+.skill-detail-left {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.skill-detail-title {
+  margin: 0 40px 10px 0;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--nc-text);
+}
+
+.skill-detail-description {
+  margin: 0 0 16px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--nc-text-secondary);
+}
+
+.skill-detail-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 18px;
+}
+
+.skill-detail-left-actions {
+  margin-top: auto;
+}
+
+.skill-detail-delete {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--nc-glass-border);
+  background: transparent;
+  color: var(--nc-danger);
+  font-family: var(--nc-font-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  border-radius: var(--nc-radius-md);
+  padding: 8px 12px;
+  transition: background var(--nc-transition-fast);
+}
+
+.skill-detail-delete:hover {
+  background: rgba(217, 92, 92, 0.12);
+}
+
+/* ---- Right: markdown content ---- */
+.skill-detail-right {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.skill-detail-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.skill-detail-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: var(--nc-radius-md);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--nc-glass-border);
+}
+
+.skill-detail-tabs button,
+.skill-detail-export {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  color: var(--nc-text-secondary);
+  font-family: var(--nc-font-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  border-radius: 6px;
+  padding: 6px 10px;
+  transition: background var(--nc-transition-fast), color var(--nc-transition-fast);
+}
+
+.skill-detail-tabs button:hover {
+  color: var(--nc-text);
+}
+
+.skill-detail-tabs button.is-active {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--nc-text);
+}
+
+.skill-detail-export {
+  border: 1px solid var(--nc-glass-border);
+}
+
+.skill-detail-export:hover {
+  background: var(--nc-hover);
+  color: var(--nc-text);
+}
+
+.skill-detail-content {
+  flex: 1;
+  min-height: 0;
+  box-sizing: border-box;
+  border-radius: var(--nc-radius-md);
+  border: 1px solid var(--nc-glass-border);
+  background: rgba(255, 255, 255, 0.04);
+  padding: 4px 18px;
+  overflow-y: auto;
+}
+
+.skill-detail-raw {
+  margin: 0;
+  padding: 16px 18px;
+  font-family: var(--nc-font-mono);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--nc-text-secondary);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+@media (max-width: 760px) {
+  /* Stacked on narrow screens — let the whole dialog scroll. */
+  .skill-detail-dialog {
+    height: auto;
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
+  }
+  .skill-detail-grid {
+    grid-template-columns: 1fr;
+    grid-template-rows: none;
+    flex: none;
+  }
+  .skill-detail-left {
+    overflow: visible;
+  }
+  .skill-detail-left-actions {
+    margin-top: 8px;
+  }
+  .skill-detail-content {
+    flex: none;
+    height: 320px;
+  }
+}

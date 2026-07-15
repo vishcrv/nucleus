@@ -1,0 +1,75 @@
+.item-overflow {
+  position: relative;
+}
+
+.item-overflow-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: none;
+  background: rgba(26, 26, 26, 0.75);
+  color: var(--nc-text);
+  cursor: pointer;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.4);
+  transition: background var(--nc-transition-fast);
+}
+
+.item-overflow-trigger:hover {
+  background: rgba(26, 26, 26, 0.95);
+}
+
+.item-overflow-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 180px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border-radius: var(--nc-radius-md);
+  background: rgba(24, 24, 27, 0.82);
+  backdrop-filter: var(--nc-glass-blur);
+  -webkit-backdrop-filter: var(--nc-glass-blur);
+  border: 1px solid var(--nc-glass-border);
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.35);
+  z-index: 20;
+  animation: item-overflow-menu-in var(--nc-transition-fast);
+}
+
+@keyframes item-overflow-menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.item-overflow-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  padding: 9px 10px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--nc-text-secondary);
+  font-size: 14px;
+  cursor: pointer;
+  transition: background var(--nc-transition-fast);
+}
+
+.item-overflow-menu button:hover {
+  background: var(--nc-hover);
+}
+
+.item-overflow-menu button.is-danger {
+  color: var(--nc-danger);
+}

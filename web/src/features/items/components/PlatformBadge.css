@@ -1,0 +1,21 @@
+.platform-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: #1a1a1a;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+}
+
+.platform-badge-fallback-icon {
+  color: var(--nc-muted);
+}
+
+.platform-badge-favicon {
+  width: 62%;
+  height: 62%;
+  object-fit: contain;
+  border-radius: 3px;
+}
