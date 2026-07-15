@@ -1,0 +1,32 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+dist-ssr/
+
+# Secrets & local env
+.env
+*.local
+
+# Databases
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+
+# Certs
+*.pem
+
+# Runtime media cache
+backend/media/*
+!backend/media/.gitkeep
+
+#editors
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+
+# Logs
+*.log
