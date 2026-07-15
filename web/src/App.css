@@ -1,0 +1,22 @@
+.page {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.new-space-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 320px;
+}
+
+.new-space-form input {
+  padding: 10px 12px;
+  font-size: 16px;
+}
+
+.error {
+  color: #b3261e;
+  font-size: 13px;
+}

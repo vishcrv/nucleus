@@ -1,0 +1,38 @@
+:root {
+  /* Aether palette — monochrome, dark. Surfaces are translucent "glass" so the
+     fixed background image (see index.css) shows through with a blur. */
+  --nc-bg: #050505;
+  --nc-card: rgba(12, 12, 14, 0.55);
+  --nc-surface: rgba(24, 24, 27, 0.6);
+  --nc-border: #27272a;
+  --nc-hover: rgba(255, 255, 255, 0.08);
+  --nc-text: #ffffff;
+  --nc-text-secondary: #a1a1aa;
+  --nc-muted: #71717a;
+  --nc-danger: #d95c5c;
+
+  /* Monochrome accent (was blue). */
+  --nc-accent: #ffffff;
+  --nc-accent-soft: rgba(255, 255, 255, 0.14);
+  --nc-accent-glow: rgba(255, 255, 255, 0.28);
+
+  /* Glass treatment shared by cards, menus, modals, sidebar. */
+  --nc-glass-border: rgba(255, 255, 255, 0.1);
+  --nc-glass-blur: blur(18px) saturate(1.1);
+
+  --nc-font-sans: "Inter", system-ui, "Segoe UI", Roboto, sans-serif;
+  --nc-font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Consolas, monospace;
+
+  /* 8px card/control radius per the Aether spec; xl kept larger for modals. */
+  --nc-radius-sm: 8px;
+  --nc-radius-md: 8px;
+  --nc-radius-lg: 8px;
+  --nc-radius-xl: 12px;
+
+  --nc-space-1: 8px;
+  --nc-space-2: 16px;
+  --nc-space-3: 24px;
+
+  --nc-transition-fast: 150ms ease;
+  --nc-transition: 200ms ease;
+}
