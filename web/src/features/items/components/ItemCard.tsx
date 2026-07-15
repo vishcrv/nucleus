@@ -20,7 +20,17 @@ export function ItemCard({ item, onOpen, onEdit, onMove, onArchive, onDelete }: 
 
   return (
     <div className={`item-card${archived ? " is-archived" : ""}`}>
-      <button type="button" className="item-card-link" onClick={() => onOpen?.(item)}>
+      <button
+        type="button"
+        className="item-card-link"
+        onClick={(e) => {
+          if (e.ctrlKey || e.metaKey) {
+            window.open(item.url, "_blank", "noopener,noreferrer");
+            return;
+          }
+          onOpen?.(item);
+        }}
+      >
         <div className="item-card-thumb">
           <ThumbImage
             src={item.thumbnail}
