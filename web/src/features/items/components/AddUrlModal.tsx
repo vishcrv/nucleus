@@ -45,7 +45,7 @@ export function AddUrlModal({ spaceName, submitting, error, onClose, onSubmit }:
 
         <form onSubmit={handleSubmit}>
           <label className="modal-field">
-            <span className="modal-label">URL — saved straight into {spaceName}</span>
+            <span className="modal-label">URL straight into {spaceName}</span>
             <input
               type="url"
               placeholder="https://…"
