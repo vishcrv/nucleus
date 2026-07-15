@@ -1,0 +1,13 @@
+{
+  "name": "nucleus",
+  "private": true,
+  "workspaces": ["backend", "web"],
+  "scripts": {
+    "dev": "concurrently -n backend,web,proxy -c blue,green,magenta \"npm run dev -w backend < NUL\" \"npm run dev -w web\" \"%LOCALAPPDATA%\\Microsoft\\WinGet\\Packages\\CaddyServer.Caddy_Microsoft.Winget.Source_8wekyb3d8bbwe\\caddy.exe run --config Caddyfile\"",
+    "stop": "kill-port 3000 5173 80 443"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "kill-port": "^2.0.1"
+  }
+}

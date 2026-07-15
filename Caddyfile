@@ -1,0 +1,7 @@
+http://nucleus.local {
+	reverse_proxy localhost:5173
+}
+
+http://api.nucleus.local {
+	reverse_proxy localhost:3000
+}
