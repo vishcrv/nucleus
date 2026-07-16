@@ -1,22 +1,27 @@
 import { useEffect, useMemo, useState } from "react";
 import { X, Search, Check } from "lucide-react";
-import type { Space } from "../../../types";
 import "./MoveToModal.css";
+
+interface MoveTarget {
+  id: string;
+  name: string;
+  emoji?: string | null;
+}
 
 interface MoveToModalProps {
   title?: string;
-  /** The space the item is already in (marked "Current", not selectable). */
-  currentSpaceId?: string | null;
-  spaces: Space[];
+  /** The target the item is already in (marked "Current", not selectable). */
+  currentTargetId?: string | null;
+  targets: MoveTarget[];
   submitting: boolean;
   onClose: () => void;
-  onMove: (spaceId: string) => void;
+  onMove: (targetId: string) => void;
 }
 
 export function MoveToModal({
   title = "Move to space",
-  currentSpaceId,
-  spaces,
+  currentTargetId,
+  targets,
   submitting,
   onClose,
   onMove,
@@ -33,9 +38,9 @@ export function MoveToModal({
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const list = q ? spaces.filter((s) => s.name.toLowerCase().includes(q)) : spaces;
+    const list = q ? targets.filter((t) => t.name.toLowerCase().includes(q)) : targets;
     return [...list].sort((a, b) => a.name.localeCompare(b.name));
-  }, [spaces, search]);
+  }, [targets, search]);
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -57,7 +62,7 @@ export function MoveToModal({
           <Search size={16} className="move-search-icon" />
           <input
             type="text"
-            placeholder="Search spaces…"
+            placeholder="Search…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             autoFocus
@@ -65,20 +70,20 @@ export function MoveToModal({
         </div>
 
         <ul className="move-list">
-          {filtered.length === 0 && <li className="move-empty">No spaces found.</li>}
-          {filtered.map((space) => {
-            const isCurrent = space.id === currentSpaceId;
+          {filtered.length === 0 && <li className="move-empty">No matches found.</li>}
+          {filtered.map((target) => {
+            const isCurrent = target.id === currentTargetId;
             return (
-              <li key={space.id}>
+              <li key={target.id}>
                 <button
                   type="button"
                   className="move-space"
                   disabled={isCurrent || submitting}
-                  onClick={() => onMove(space.id)}
+                  onClick={() => onMove(target.id)}
                 >
                   <span className="move-space-name">
-                    {space.emoji && <span className="move-space-emoji">{space.emoji}</span>}
-                    {space.name}
+                    {target.emoji && <span className="move-space-emoji">{target.emoji}</span>}
+                    {target.name}
                   </span>
                   {isCurrent && (
                     <span className="move-space-current">

@@ -1,5 +1,3 @@
-import { Link } from "react-router-dom";
-import { Layers } from "lucide-react";
 import { HeroSearchBar } from "./components/HeroSearchBar";
 import { QuickSpaces } from "./components/QuickSpaces";
 import { PendingPill } from "./components/PendingPill";

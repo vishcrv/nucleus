@@ -7,11 +7,12 @@ interface ItemGridProps {
   onOpen?: (item: Item) => void;
   onEdit?: (item: Item) => void;
   onMove?: (item: Item) => void;
+  onMoveToFolder?: (item: Item) => void;
   onArchive?: (item: Item) => void;
   onDelete?: (item: Item) => void;
 }
 
-export function ItemGrid({ items, onOpen, onEdit, onMove, onArchive, onDelete }: ItemGridProps) {
+export function ItemGrid({ items, onOpen, onEdit, onMove, onMoveToFolder, onArchive, onDelete }: ItemGridProps) {
   return (
     <div className="items-grid">
       {items.map((item) => (
@@ -21,6 +22,7 @@ export function ItemGrid({ items, onOpen, onEdit, onMove, onArchive, onDelete }:
           onOpen={onOpen}
           onEdit={onEdit}
           onMove={onMove}
+          onMoveToFolder={onMoveToFolder}
           onArchive={onArchive}
           onDelete={onDelete}
         />

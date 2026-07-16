@@ -7,6 +7,16 @@ export interface Space {
   // degrades gracefully until the backend grows these fields.
   description?: string | null;
   updated_at?: string;
+  parent_space_id?: string | null;
+}
+
+export interface Folder {
+  id: string;
+  space_id: string;
+  name: string;
+  description: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface Skill {
@@ -28,6 +38,7 @@ export interface Item {
   description: string | null;
   notes: string | null;
   space_id: string | null;
+  folder_id: string | null;
   thumbnail: string | null;
   suggested_space: string | null;
   status: "saved" | "pending_space" | "archived";

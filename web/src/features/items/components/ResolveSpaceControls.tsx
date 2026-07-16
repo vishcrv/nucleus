@@ -114,7 +114,7 @@ export function ResolveSpaceControls({
       {pickerOpen && (
         <MoveToModal
           title="Choose a space"
-          spaces={spaces}
+          targets={spaces}
           submitting={!!disabled}
           onClose={() => setPickerOpen(false)}
           onMove={(spaceId) => {

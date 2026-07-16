@@ -6,7 +6,7 @@ export interface PlatformInfo {
 const PATTERNS: { test: RegExp; platform: string; mediaType: string }[] = [
   // Instagram post/reel/tv URLs may or may not include the username segment:
   // instagram.com/p/CODE/ and instagram.com/username/p/CODE/ are both valid.
-  { test: /instagram\.com\/(?:[^/]+\/)?(reel|tv)\//i, platform: "Instagram", mediaType: "Short-form video" },
+  { test: /instagram\.com\/(?:[^/]+\/)?(reels?|tv)\//i, platform: "Instagram", mediaType: "Short-form video" },
   { test: /instagram\.com\/(?:[^/]+\/)?p\//i, platform: "Instagram", mediaType: "Post" },
   { test: /instagram\.com\/stories\//i, platform: "Instagram", mediaType: "Story" },
   { test: /(youtube\.com\/shorts\/)/i, platform: "YouTube", mediaType: "Short-form video" },

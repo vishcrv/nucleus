@@ -16,7 +16,7 @@ interface PendingItemCardProps {
 }
 
 export function PendingItemCard({ item, resolving, onResolve, onDelete }: PendingItemCardProps) {
-  const { data: spaces } = useQuery({ queryKey: ["spaces"], queryFn: api.getSpaces });
+  const { data: spaces } = useQuery({ queryKey: ["spaces"], queryFn: () => api.getSpaces() });
 
   return (
     <div className="pending-item-card">

@@ -9,7 +9,7 @@ import { cacheImage } from "../core/cacheImage.js";
 import { classifySpace } from "../core/classifySpace.js";
 import { findOrCreateSpaceByName } from "./spaces.js";
 import { getAutoMode } from "./settings.js";
-import type { Item, Space } from "../types.js";
+import type { Folder, Item, Space } from "../types.js";
 
 export const save = new Hono();
 
@@ -73,6 +73,7 @@ save.post("/", async (c) => {
     description,
     notes: null,
     space_id: null,
+    folder_id: null,
     thumbnail,
     suggested_space: null,
     status: "pending_space",
@@ -85,11 +86,27 @@ save.post("/", async (c) => {
     item.status = "saved";
   } else if (caption) {
     const spaces = db.prepare("SELECT * FROM spaces ORDER BY created_at ASC").all() as Space[];
+    const allFolders = db.prepare("SELECT * FROM folders ORDER BY created_at ASC").all() as Folder[];
+    const foldersBySpaceId = new Map<string, Folder[]>();
+    for (const folder of allFolders) {
+      const list = foldersBySpaceId.get(folder.space_id) ?? [];
+      list.push(folder);
+      foldersBySpaceId.set(folder.space_id, list);
+    }
     try {
-      const { matched, suggested } = await classifySpace(caption, platform, mediaType, spaces);
+      const { matched, matchedFolder, suggested } = await classifySpace(
+        caption,
+        platform,
+        mediaType,
+        spaces,
+        foldersBySpaceId,
+      );
       if (matched) {
         item.space_id = matched.id;
         item.status = "saved";
+        if (matchedFolder) {
+          item.folder_id = matchedFolder.id;
+        }
       } else if (getAutoMode() && suggested) {
         item.space_id = findOrCreateSpaceByName(suggested).id;
         item.status = "saved";
@@ -113,8 +130,8 @@ save.post("/", async (c) => {
   }
 
   db.prepare(
-    `INSERT INTO items (id, url, platform, media_type, caption, author, description, notes, space_id, thumbnail, suggested_space, status, saved_at)
-     VALUES (@id, @url, @platform, @media_type, @caption, @author, @description, @notes, @space_id, @thumbnail, @suggested_space, @status, @saved_at)`,
+    `INSERT INTO items (id, url, platform, media_type, caption, author, description, notes, space_id, folder_id, thumbnail, suggested_space, status, saved_at)
+     VALUES (@id, @url, @platform, @media_type, @caption, @author, @description, @notes, @space_id, @folder_id, @thumbnail, @suggested_space, @status, @saved_at)`,
   ).run(item);
 
   return c.json(item, 201);

@@ -1,0 +1,42 @@
+.sub-space-rail {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  margin-bottom: 12px;
+}
+
+.sub-space-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  border: 1px solid var(--nc-glass-border);
+  background: transparent;
+  color: var(--nc-text-secondary);
+  font-size: 13px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color var(--nc-transition-fast), background var(--nc-transition-fast), border-color var(--nc-transition-fast);
+}
+
+.sub-space-chip:hover {
+  color: var(--nc-text);
+  background: var(--nc-hover);
+}
+
+.sub-space-chip.is-create {
+  color: var(--nc-muted);
+  border-style: dashed;
+}
+
+.sub-space-chip.is-create:hover {
+  color: var(--nc-text-secondary);
+}
+
+.sub-space-chip-emoji {
+  font-size: 14px;
+}

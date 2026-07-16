@@ -1,11 +1,11 @@
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { api } from "../../../lib/api";
 import "./QuickSpaces.css";
 
 export function QuickSpaces() {
-  const { data: spaces } = useQuery({ queryKey: ["spaces"], queryFn: api.getSpaces });
+  const { data: spaces } = useQuery({ queryKey: ["spaces"], queryFn: () => api.getSpaces() });
   const { data: items } = useQuery({ queryKey: ["items"], queryFn: () => api.getItems() });
 
   if (!spaces || spaces.length === 0) {

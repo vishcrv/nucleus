@@ -23,8 +23,27 @@ function getClient(): OpenAI {
 
 interface ClassifyJson {
   matched_space_name: string | null;
+  matched_parent_name: string | null;
   matched_folder_name: string | null;
   suggested_space_name: string | null;
+}
+
+// Sub-space names are only unique within their parent (see idx_spaces_parent_name),
+// so two different parents can share a sub-space name — disambiguate using the
+// LLM's matched_parent_name hint rather than guessing.
+function resolveMatch(parsed: ClassifyJson, spaces: Space[]): Space | null {
+  if (!parsed.matched_space_name) return null;
+  const candidates = spaces.filter((s) => s.name === parsed.matched_space_name);
+  if (candidates.length <= 1) return candidates[0] ?? null;
+
+  if (parsed.matched_parent_name) {
+    const byParent = candidates.find((s) => {
+      const parent = s.parent_space_id ? spaces.find((p) => p.id === s.parent_space_id) : null;
+      return parent?.name === parsed.matched_parent_name;
+    });
+    if (byParent) return byParent;
+  }
+  return null;
 }
 
 export async function classifySpace(
@@ -34,13 +53,27 @@ export async function classifySpace(
   spaces: Space[],
   foldersBySpaceId: Map<string, Folder[]>,
 ): Promise<ClassifyResult> {
-  const spaceList = spaces.length
-    ? spaces
-        .map((s) => {
-          const folderNames = (foldersBySpaceId.get(s.id) ?? []).map((f) => f.name);
-          const folders = folderNames.length ? ` [folders: ${folderNames.join(", ")}]` : "";
-          return `${s.name}${s.description ? ` — ${s.description}` : ""}${folders}`;
-        })
+  const topLevel = spaces.filter((s) => !s.parent_space_id);
+  const subByParent = new Map<string, Space[]>();
+  for (const s of spaces) {
+    if (s.parent_space_id) {
+      const list = subByParent.get(s.parent_space_id) ?? [];
+      list.push(s);
+      subByParent.set(s.parent_space_id, list);
+    }
+  }
+
+  const describe = (s: Space, indent: string) => {
+    const folderNames = (foldersBySpaceId.get(s.id) ?? []).map((f) => f.name);
+    const folders = folderNames.length ? ` [folders: ${folderNames.join(", ")}]` : "";
+    return `${indent}${s.name}${s.description ? ` — ${s.description}` : ""}${folders}`;
+  };
+
+  const spaceList = topLevel.length
+    ? topLevel
+        .map((s) =>
+          [describe(s, ""), ...(subByParent.get(s.id) ?? []).map((sub) => describe(sub, "  > "))].join("\n"),
+        )
         .join("\n")
     : "(no spaces exist yet)";
 
@@ -49,8 +82,10 @@ export async function classifySpace(
       role: "system" as const,
       content:
         "Sort a saved post into the user's existing spaces (and a folder within, if one clearly fits). " +
-        'Reply with JSON only: {"matched_space_name": string|null, "matched_folder_name": string|null, "suggested_space_name": string|null}. ' +
-        "Prefer matching an existing space; set matched_space_name null only if none fit, then give suggested_space_name as one Capitalized word (no spaces/punctuation). " +
+        'Lines starting with "  > " are sub-spaces nested under the space above them — prefer a sub-space over its parent when it fits better. ' +
+        'Reply with JSON only: {"matched_space_name": string|null, "matched_parent_name": string|null, "matched_folder_name": string|null, "suggested_space_name": string|null}. ' +
+        "matched_parent_name: set only when matched_space_name is a sub-space, to its parent's name, else null. " +
+        "Prefer matching an existing space; set matched_space_name null only if none fit, then give suggested_space_name as one Capitalized word (no spaces/punctuation) for a NEW top-level space. " +
         "Set matched_folder_name only when matched_space_name is set and a folder of that space clearly fits, else null.",
     },
     {
@@ -76,9 +111,7 @@ export async function classifySpace(
   }
 
   const parsed = JSON.parse(raw) as ClassifyJson;
-  const matched = parsed.matched_space_name
-    ? (spaces.find((s) => s.name === parsed.matched_space_name) ?? null)
-    : null;
+  const matched = resolveMatch(parsed, spaces);
 
   const matchedFolder = matched && parsed.matched_folder_name
     ? ((foldersBySpaceId.get(matched.id) ?? []).find((f) => f.name === parsed.matched_folder_name) ?? null)

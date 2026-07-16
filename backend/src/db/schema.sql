@@ -1,13 +1,28 @@
 CREATE TABLE IF NOT EXISTS spaces (
+  id               TEXT PRIMARY KEY,
+  name             TEXT NOT NULL,
+  emoji            TEXT,
+  description      TEXT,
+  parent_space_id  TEXT REFERENCES spaces(id) ON DELETE CASCADE,
+  created_at       TEXT NOT NULL,
+  updated_at       TEXT NOT NULL
+);
+
+-- Unique per parent (NULL parent, i.e. top-level, is its own bucket via COALESCE).
+CREATE UNIQUE INDEX IF NOT EXISTS idx_spaces_parent_name ON spaces(COALESCE(parent_space_id, ''), name);
+CREATE INDEX IF NOT EXISTS idx_spaces_parent_id ON spaces(parent_space_id);
+
+CREATE TABLE IF NOT EXISTS folders (
   id          TEXT PRIMARY KEY,
-  name        TEXT NOT NULL UNIQUE,
-  emoji       TEXT,
+  space_id    TEXT NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,
+  name        TEXT NOT NULL,
   description TEXT,
   created_at  TEXT NOT NULL,
   updated_at  TEXT NOT NULL
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS idx_spaces_name ON spaces(name);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_folders_space_name ON folders(space_id, name);
+CREATE INDEX IF NOT EXISTS idx_folders_space_id ON folders(space_id);
 
 CREATE TABLE IF NOT EXISTS items (
   id              TEXT PRIMARY KEY,
@@ -19,6 +34,7 @@ CREATE TABLE IF NOT EXISTS items (
   description     TEXT,
   notes           TEXT,
   space_id        TEXT REFERENCES spaces(id) ON DELETE SET NULL,
+  folder_id       TEXT REFERENCES folders(id) ON DELETE SET NULL,
   thumbnail       TEXT,
   suggested_space TEXT,
   status          TEXT NOT NULL DEFAULT 'saved',

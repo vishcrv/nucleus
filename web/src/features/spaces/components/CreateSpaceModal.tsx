@@ -4,13 +4,22 @@ import type { Space } from "../../../types";
 
 interface CreateSpaceModalProps {
   space: Space | null;
+  /** When set, this modal creates a sub-space nested under this parent space. */
+  parentSpace?: Space | null;
   submitting: boolean;
   error?: boolean;
   onClose: () => void;
-  onSubmit: (data: { name: string; description: string }) => void;
+  onSubmit: (data: { name: string; description: string; parent_space_id?: string }) => void;
 }
 
-export function CreateSpaceModal({ space, submitting, error, onClose, onSubmit }: CreateSpaceModalProps) {
+export function CreateSpaceModal({
+  space,
+  parentSpace,
+  submitting,
+  error,
+  onClose,
+  onSubmit,
+}: CreateSpaceModalProps) {
   const [name, setName] = useState(space?.name ?? "");
   const [description, setDescription] = useState(space?.description ?? "");
   const isEdit = !!space;
@@ -26,7 +35,11 @@ export function CreateSpaceModal({ space, submitting, error, onClose, onSubmit }
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim()) return;
-    onSubmit({ name: name.trim(), description: description.trim() });
+    onSubmit({
+      name: name.trim(),
+      description: description.trim(),
+      ...(parentSpace ? { parent_space_id: parentSpace.id } : {}),
+    });
   }
 
   return (
@@ -39,7 +52,9 @@ export function CreateSpaceModal({ space, submitting, error, onClose, onSubmit }
         onClick={(e) => e.stopPropagation()}
       >
         <div className="modal-header">
-          <h2 id="create-space-title">{isEdit ? "Edit Space" : "Create a Space"}</h2>
+          <h2 id="create-space-title">
+            {isEdit ? "Edit Space" : parentSpace ? `Create a sub-space of ${parentSpace.name}` : "Create a Space"}
+          </h2>
           <button type="button" className="modal-close" aria-label="Close" onClick={onClose}>
             <X size={20} />
           </button>

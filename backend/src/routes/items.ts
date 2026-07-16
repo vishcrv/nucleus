@@ -9,6 +9,7 @@ export const items = new Hono();
 items.get("/", (c) => {
   const spaceId = c.req.query("space_id");
   const status = c.req.query("status");
+  const q = c.req.query("q");
 
   const conditions: string[] = [];
   const params: Record<string, string> = {};
@@ -21,16 +22,29 @@ items.get("/", (c) => {
     conditions.push("status = @status");
     params.status = status;
   }
+  if (q && q.trim()) {
+    conditions.push("(caption LIKE @q ESCAPE '\\' OR author LIKE @q ESCAPE '\\' OR url LIKE @q ESCAPE '\\')");
+    params.q = `%${q.trim().replace(/[%_\\]/g, (m) => `\\${m}`)}%`;
+  }
 
   const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
-  const rows = db.prepare(`SELECT * FROM items ${where} ORDER BY saved_at DESC`).all(params) as Item[];
+  const limit = q ? "LIMIT 50" : "";
+  const rows = db
+    .prepare(`SELECT * FROM items ${where} ORDER BY saved_at DESC ${limit}`)
+    .all(params) as Item[];
   return c.json(rows);
 });
 
 // Partial update: caption (edit), space_id (move), status (archive/unarchive).
 items.patch("/:id", async (c) => {
   const id = c.req.param("id");
-  const body = await c.req.json<{ caption?: string; notes?: string; space_id?: string; status?: string }>();
+  const body = await c.req.json<{
+    caption?: string;
+    notes?: string;
+    space_id?: string;
+    folder_id?: string | null;
+    status?: string;
+  }>();
 
   const item = db.prepare("SELECT * FROM items WHERE id = ?").get(id) as Item | undefined;
   if (!item) {
@@ -47,6 +61,28 @@ items.patch("/:id", async (c) => {
     }
     fields.push("space_id = @space_id");
     params.space_id = body.space_id;
+  }
+
+  if (body.folder_id !== undefined) {
+    if (body.folder_id === null) {
+      fields.push("folder_id = NULL");
+    } else {
+      const folder = db.prepare("SELECT id, space_id FROM folders WHERE id = ?").get(body.folder_id) as
+        | { id: string; space_id: string }
+        | undefined;
+      if (!folder) {
+        throw new ApiError(400, "invalid_folder_id", "folder_id does not reference an existing folder");
+      }
+      const effectiveSpaceId = body.space_id !== undefined ? body.space_id : item.space_id;
+      if (folder.space_id !== effectiveSpaceId) {
+        throw new ApiError(400, "folder_space_mismatch", "folder does not belong to the item's space");
+      }
+      fields.push("folder_id = @folder_id");
+      params.folder_id = body.folder_id;
+    }
+  } else if (body.space_id !== undefined && body.space_id !== item.space_id) {
+    // Moving to a different space invalidates any folder assignment from the old space.
+    fields.push("folder_id = NULL");
   }
 
   if (body.caption !== undefined) {

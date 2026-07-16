@@ -1,5 +1,5 @@
 import { useNavigate, useLocation } from "react-router-dom";
-import { Plus, Home, Sparkles, Brain, Settings } from "lucide-react";
+import { Plus, Search, Home, Brain } from "lucide-react";
 import "./Sidebar.css";
 
 interface SidebarIconButtonProps {
@@ -30,9 +30,10 @@ function SidebarIconButton({ label, icon, active, disabled, className, onClick }
 interface SidebarProps {
   collapsed: boolean;
   onToggleCollapsed: () => void;
+  onOpenSearch: () => void;
 }
 
-export function Sidebar({ collapsed, onToggleCollapsed }: SidebarProps) {
+export function Sidebar({ collapsed, onToggleCollapsed, onOpenSearch }: SidebarProps) {
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -50,11 +51,12 @@ export function Sidebar({ collapsed, onToggleCollapsed }: SidebarProps) {
           onClick={onToggleCollapsed}
         />
         <SidebarIconButton
-          label="Search"
+          label="Save a link"
           icon={<Plus size={18} />}
           active={isHome}
           onClick={() => navigate("/")}
         />
+        <SidebarIconButton label="Search" icon={<Search size={18} />} onClick={onOpenSearch} />
         <SidebarIconButton
           label="Spaces"
           icon={<Home size={18} />}

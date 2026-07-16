@@ -1,4 +1,4 @@
-import type { Item, Skill, Space } from "../types";
+import type { Folder, Item, Skill, Space } from "../types";
 
 export const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:3000";
 
@@ -10,13 +10,19 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   if (!res.ok) {
     throw new Error(`${options?.method ?? "GET"} ${path} failed: ${res.status}`);
   }
+  if (res.status === 204) {
+    return undefined as T;
+  }
   return res.json() as Promise<T>;
 }
 
 export const api = {
-  getSpaces: () => request<Space[]>("/api/spaces"),
+  getSpaces: (params?: { parent_space_id?: string }) => {
+    const query = params?.parent_space_id ? `?parent_space_id=${params.parent_space_id}` : "";
+    return request<Space[]>(`/api/spaces${query}`);
+  },
 
-  createSpace: (data: { name: string; emoji?: string; description?: string }) =>
+  createSpace: (data: { name: string; emoji?: string; description?: string; parent_space_id?: string }) =>
     request<Space>("/api/spaces", { method: "POST", body: JSON.stringify(data) }),
 
   updateSpace: (id: string, data: Partial<Pick<Space, "name" | "emoji" | "description">>) =>
@@ -24,7 +30,17 @@ export const api = {
 
   deleteSpace: (id: string) => request<void>(`/api/spaces/${id}`, { method: "DELETE" }),
 
-  getItems: (params?: { space_id?: string; status?: string }) => {
+  getFolders: (spaceId: string) => request<Folder[]>(`/api/folders?space_id=${spaceId}`),
+
+  createFolder: (data: { space_id: string; name: string; description?: string }) =>
+    request<Folder>("/api/folders", { method: "POST", body: JSON.stringify(data) }),
+
+  updateFolder: (id: string, data: { name?: string; description?: string }) =>
+    request<Folder>(`/api/folders/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
+
+  deleteFolder: (id: string) => request<void>(`/api/folders/${id}`, { method: "DELETE" }),
+
+  getItems: (params?: { space_id?: string; status?: string; q?: string }) => {
     const query = new URLSearchParams(params).toString();
     return request<Item[]>(`/api/items${query ? `?${query}` : ""}`);
   },
@@ -46,7 +62,13 @@ export const api = {
 
   updateItem: (
     id: string,
-    data: { caption?: string; notes?: string; space_id?: string; status?: "saved" | "archived" },
+    data: {
+      caption?: string;
+      notes?: string;
+      space_id?: string;
+      folder_id?: string | null;
+      status?: "saved" | "archived";
+    },
   ) => request<Item>(`/api/items/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
 
   deleteItem: (id: string) => request<void>(`/api/items/${id}`, { method: "DELETE" }),

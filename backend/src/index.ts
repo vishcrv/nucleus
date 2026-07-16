@@ -5,6 +5,7 @@ import { cors } from "hono/cors";
 import { migrate } from "./db/migrate.js";
 import { errorResponse } from "./lib/errors.js";
 import { spaces } from "./routes/spaces.js";
+import { folders } from "./routes/folders.js";
 import { items } from "./routes/items.js";
 import { save } from "./routes/save.js";
 import { settings } from "./routes/settings.js";
@@ -34,6 +35,7 @@ app.get("/health", (c) => c.json({ ok: true }));
 // Locally cached preview images (see core/cacheImage.ts).
 app.use("/media/*", serveStatic({ root: "./" }));
 app.route("/api/spaces", spaces);
+app.route("/api/folders", folders);
 app.route("/api/items", items);
 app.route("/api/save", save);
 app.route("/api/settings", settings);

@@ -1,16 +1,24 @@
 import { useEffect, useRef, useState } from "react";
-import { MoreVertical, Pencil, FolderInput, Archive, ArchiveRestore, Trash2 } from "lucide-react";
+import { MoreVertical, Pencil, FolderInput, FolderTree, Archive, ArchiveRestore, Trash2 } from "lucide-react";
 import "./ItemOverflowMenu.css";
 
 interface ItemOverflowMenuProps {
   archived: boolean;
   onEdit: () => void;
   onMove: () => void;
+  onMoveToFolder?: () => void;
   onArchive: () => void;
   onDelete: () => void;
 }
 
-export function ItemOverflowMenu({ archived, onEdit, onMove, onArchive, onDelete }: ItemOverflowMenuProps) {
+export function ItemOverflowMenu({
+  archived,
+  onEdit,
+  onMove,
+  onMoveToFolder,
+  onArchive,
+  onDelete,
+}: ItemOverflowMenuProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -61,9 +69,17 @@ export function ItemOverflowMenu({ archived, onEdit, onMove, onArchive, onDelete
           <li>
             <button type="button" role="menuitem" onClick={run(onMove)}>
               <FolderInput size={16} />
-              Move to
+              Move to space
             </button>
           </li>
+          {onMoveToFolder && (
+            <li>
+              <button type="button" role="menuitem" onClick={run(onMoveToFolder)}>
+                <FolderTree size={16} />
+                Move to folder
+              </button>
+            </li>
+          )}
           <li>
             <button type="button" role="menuitem" onClick={run(onArchive)}>
               {archived ? <ArchiveRestore size={16} /> : <Archive size={16} />}

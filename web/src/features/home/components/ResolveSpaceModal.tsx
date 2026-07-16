@@ -14,7 +14,7 @@ interface ResolveSpaceModalProps {
 
 export function ResolveSpaceModal({ item, onClose }: ResolveSpaceModalProps) {
   const queryClient = useQueryClient();
-  const { data: spaces } = useQuery({ queryKey: ["spaces"], queryFn: api.getSpaces });
+  const { data: spaces } = useQuery({ queryKey: ["spaces"], queryFn: () => api.getSpaces() });
 
   const resolve = useMutation({
     mutationFn: (body: ResolveAction) => api.resolveItem(item.id, body),

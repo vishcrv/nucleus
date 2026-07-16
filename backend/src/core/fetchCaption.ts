@@ -35,8 +35,11 @@ async function runApifyActor(actorPath: string, body: unknown): Promise<unknown[
 async function fetchInstagram(url: string): Promise<CaptionResult> {
   // Instagram aggressively blocks server-side scraping, so it's the one
   // platform that genuinely needs Apify (see ref.md).
+  // The address bar uses the plural "/reels/" form; normalize to the canonical
+  // singular "/reel/" that the scraper reliably accepts.
+  const directUrl = url.replace(/\/reels\//i, "/reel/");
   const items = await runApifyActor("apify~instagram-scraper", {
-    directUrls: [url],
+    directUrls: [directUrl],
     resultsType: "posts",
     resultsLimit: 1,
   });

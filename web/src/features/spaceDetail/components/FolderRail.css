@@ -1,0 +1,50 @@
+.folder-rail {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  margin-bottom: 20px;
+}
+
+.folder-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  border: 1px solid var(--nc-glass-border);
+  background: transparent;
+  color: var(--nc-text-secondary);
+  font-size: 13px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color var(--nc-transition-fast), background var(--nc-transition-fast), border-color var(--nc-transition-fast);
+}
+
+.folder-chip:hover {
+  color: var(--nc-text);
+  background: var(--nc-hover);
+}
+
+.folder-chip.is-active {
+  color: var(--nc-text);
+  background: var(--nc-hover);
+  border-color: var(--nc-text-secondary);
+}
+
+.folder-chip-count {
+  font-family: var(--nc-font-mono);
+  font-size: 11px;
+  color: var(--nc-muted);
+}
+
+.folder-chip.is-create {
+  color: var(--nc-muted);
+  border-style: dashed;
+}
+
+.folder-chip.is-create:hover {
+  color: var(--nc-text-secondary);
+}

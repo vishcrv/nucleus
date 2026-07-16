@@ -10,11 +10,12 @@ interface ItemCardProps {
   onOpen?: (item: Item) => void;
   onEdit?: (item: Item) => void;
   onMove?: (item: Item) => void;
+  onMoveToFolder?: (item: Item) => void;
   onArchive?: (item: Item) => void;
   onDelete?: (item: Item) => void;
 }
 
-export function ItemCard({ item, onOpen, onEdit, onMove, onArchive, onDelete }: ItemCardProps) {
+export function ItemCard({ item, onOpen, onEdit, onMove, onMoveToFolder, onArchive, onDelete }: ItemCardProps) {
   const hasMenu = onEdit || onMove || onArchive || onDelete;
   const archived = item.status === "archived";
 
@@ -57,6 +58,7 @@ export function ItemCard({ item, onOpen, onEdit, onMove, onArchive, onDelete }: 
             archived={archived}
             onEdit={() => onEdit?.(item)}
             onMove={() => onMove?.(item)}
+            onMoveToFolder={onMoveToFolder ? () => onMoveToFolder(item) : undefined}
             onArchive={() => onArchive?.(item)}
             onDelete={() => onDelete?.(item)}
           />

@@ -16,10 +16,12 @@ export function SpacesPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  const { data: spaces, isLoading, isError } = useQuery({
+  const { data: allSpaces, isLoading, isError } = useQuery({
     queryKey: ["spaces"],
-    queryFn: api.getSpaces,
+    queryFn: () => api.getSpaces(),
   });
+  // Sub-spaces have their own detail-page rail; keep them out of the top-level grid.
+  const spaces = useMemo(() => allSpaces?.filter((s) => !s.parent_space_id), [allSpaces]);
 
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<SpaceSortOption>("last_updated");
