@@ -1,8 +1,10 @@
 import OpenAI from "openai";
-import type { Space } from "../types.js";
+import type { Folder, Space } from "../types.js";
+import { buildClassifierInput } from "./buildClassifierInput.js";
 
 export interface ClassifyResult {
   matched: Space | null;
+  matchedFolder: Folder | null;
   suggested: string | null;
 }
 
@@ -21,6 +23,7 @@ function getClient(): OpenAI {
 
 interface ClassifyJson {
   matched_space_name: string | null;
+  matched_folder_name: string | null;
   suggested_space_name: string | null;
 }
 
@@ -29,34 +32,47 @@ export async function classifySpace(
   platform: string,
   mediaType: string,
   spaces: Space[],
+  foldersBySpaceId: Map<string, Folder[]>,
 ): Promise<ClassifyResult> {
   const spaceList = spaces.length
-    ? spaces.map((s) => `- ${s.name}${s.description ? `: ${s.description}` : ""}`).join("\n")
+    ? spaces
+        .map((s) => {
+          const folderNames = (foldersBySpaceId.get(s.id) ?? []).map((f) => f.name);
+          const folders = folderNames.length ? ` [folders: ${folderNames.join(", ")}]` : "";
+          return `${s.name}${s.description ? ` — ${s.description}` : ""}${folders}`;
+        })
+        .join("\n")
     : "(no spaces exist yet)";
+
+  const messages = [
+    {
+      role: "system" as const,
+      content:
+        "Sort a saved post into the user's existing spaces (and a folder within, if one clearly fits). " +
+        'Reply with JSON only: {"matched_space_name": string|null, "matched_folder_name": string|null, "suggested_space_name": string|null}. ' +
+        "Prefer matching an existing space; set matched_space_name null only if none fit, then give suggested_space_name as one Capitalized word (no spaces/punctuation). " +
+        "Set matched_folder_name only when matched_space_name is set and a folder of that space clearly fits, else null.",
+    },
+    {
+      role: "user" as const,
+      content: `${buildClassifierInput(caption, platform, mediaType)}\n\nExisting spaces (each with its folders):\n${spaceList}`,
+    },
+  ];
+
+  console.log("[classifySpace] request messages:", JSON.stringify(messages, null, 2));
 
   const response = await getClient().chat.completions.create({
     model: process.env.MODEL!,
     response_format: { type: "json_object" },
-    messages: [
-      {
-        role: "system",
-        content:
-          'You classify saved social posts into the user\'s existing organizational "spaces". ' +
-          'Respond with strict JSON only: {"matched_space_name": string | null, "suggested_space_name": string | null}. ' +
-          "Try hard to fit the item into one of the existing spaces — err toward matching rather than suggesting a new one. " +
-          "Only return null for matched_space_name if the item genuinely does not fit any existing space. " +
-          "When matched_space_name is null, suggest a new space name in suggested_space_name: exactly one word, capitalized, no spaces or punctuation.",
-      },
-      {
-        role: "user",
-        content: `A user saved a ${mediaType} from ${platform} with this caption:\n"""\n${caption}\n"""\n\nTheir existing spaces (folders for organizing saved content):\n${spaceList}`,
-      },
-    ],
+    messages,
   });
 
   const raw = response.choices[0]?.message?.content;
+  console.log("[classifySpace] response content:", raw);
+  console.log("[classifySpace] token usage:", JSON.stringify(response.usage));
+
   if (!raw) {
-    return { matched: null, suggested: null };
+    return { matched: null, matchedFolder: null, suggested: null };
   }
 
   const parsed = JSON.parse(raw) as ClassifyJson;
@@ -64,7 +80,11 @@ export async function classifySpace(
     ? (spaces.find((s) => s.name === parsed.matched_space_name) ?? null)
     : null;
 
+  const matchedFolder = matched && parsed.matched_folder_name
+    ? ((foldersBySpaceId.get(matched.id) ?? []).find((f) => f.name === parsed.matched_folder_name) ?? null)
+    : null;
+
   const suggested = matched ? null : (parsed.suggested_space_name?.trim().split(/\s+/)[0] ?? null);
 
-  return { matched, suggested };
+  return { matched, matchedFolder, suggested };
 }
