@@ -12,6 +12,8 @@ interface SkillRow {
   description: string | null;
   content: string;
   tags: string;
+  author: string | null;
+  notes: string | null;
   created_at: string;
 }
 
@@ -37,6 +39,8 @@ skills.post("/", async (c) => {
     description?: string;
     content?: string;
     tags?: unknown;
+    author?: string;
+    notes?: string;
   }>();
 
   const name = body.name?.trim();
@@ -68,12 +72,14 @@ skills.post("/", async (c) => {
     description: body.description?.trim() || null,
     content,
     tags: JSON.stringify(tags),
+    author: body.author?.trim() || null,
+    notes: body.notes?.trim() || null,
     created_at: new Date().toISOString(),
   };
 
   db.prepare(
-    `INSERT INTO skills (id, name, description, content, tags, created_at)
-     VALUES (@id, @name, @description, @content, @tags, @created_at)`,
+    `INSERT INTO skills (id, name, description, content, tags, author, notes, created_at)
+     VALUES (@id, @name, @description, @content, @tags, @author, @notes, @created_at)`,
   ).run(row);
 
   return c.json(toSkill(row), 201);

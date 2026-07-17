@@ -7,7 +7,14 @@ interface UploadSkillModalProps {
   submitting: boolean;
   error?: boolean;
   onClose: () => void;
-  onSubmit: (data: { name: string; description: string; content: string; tags: string[] }) => void;
+  onSubmit: (data: {
+    name: string;
+    description: string;
+    content: string;
+    tags: string[];
+    author: string;
+    notes: string;
+  }) => void;
 }
 
 export function UploadSkillModal({ submitting, error, onClose, onSubmit }: UploadSkillModalProps) {
@@ -16,6 +23,8 @@ export function UploadSkillModal({ submitting, error, onClose, onSubmit }: Uploa
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [tags, setTags] = useState<string[]>([]);
+  const [author, setAuthor] = useState("");
+  const [notes, setNotes] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
 
   async function handleFile(file: File) {
@@ -26,12 +35,21 @@ export function UploadSkillModal({ submitting, error, onClose, onSubmit }: Uploa
     setName(parsed.name);
     setDescription(parsed.description);
     setTags(parsed.tags);
+    setAuthor(parsed.author);
+    setNotes("");
   }
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim() || !content.trim()) return;
-    onSubmit({ name: name.trim(), description: description.trim(), content, tags });
+    onSubmit({
+      name: name.trim(),
+      description: description.trim(),
+      content,
+      tags,
+      author: author.trim(),
+      notes: notes.trim(),
+    });
   }
 
   return (
@@ -97,6 +115,25 @@ export function UploadSkillModal({ submitting, error, onClose, onSubmit }: Uploa
                 <span className="modal-label">Tags</span>
                 <TagInput tags={tags} onChange={setTags} />
               </div>
+
+              <label className="modal-field">
+                <span className="modal-label">Author</span>
+                <input
+                  type="text"
+                  placeholder="Who wrote this skill"
+                  value={author}
+                  onChange={(e) => setAuthor(e.target.value)}
+                />
+              </label>
+
+              <label className="modal-field">
+                <span className="modal-label">Notes</span>
+                <textarea
+                  placeholder="Any notes for yourself about this skill…"
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                />
+              </label>
             </>
           )}
 

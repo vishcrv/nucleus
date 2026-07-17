@@ -34,8 +34,14 @@ export function SkillsPage() {
   }
 
   const createMutation = useMutation({
-    mutationFn: (data: { name: string; description: string; content: string; tags: string[] }) =>
-      api.createSkill(data),
+    mutationFn: (data: {
+      name: string;
+      description: string;
+      content: string;
+      tags: string[];
+      author: string;
+      notes: string;
+    }) => api.createSkill(data),
     onSuccess: () => {
       invalidate();
       setUploadOpen(false);

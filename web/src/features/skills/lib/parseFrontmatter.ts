@@ -2,6 +2,7 @@ export interface ParsedSkill {
   name: string;
   description: string;
   tags: string[];
+  author: string;
 }
 
 function stripQuotes(v: string): string {
@@ -29,10 +30,11 @@ function parseTags(raw: string): string[] {
 export function parseFrontmatter(content: string, filename: string): ParsedSkill {
   const fallbackName = filename.replace(/\.(md|markdown|txt)$/i, "").replace(/[-_]+/g, " ").trim();
 
-  const fm = content.match(/^﻿?---\s*\n([\s\S]*?)\n---\s*(\n|$)/);
+  const fm = content.match(FRONTMATTER_RE);
   let name = "";
   let description = "";
   let tags: string[] = [];
+  let author = "";
 
   if (fm) {
     const lines = fm[1].split("\n");
@@ -45,6 +47,7 @@ export function parseFrontmatter(content: string, filename: string): ParsedSkill
 
       if (key === "name" && value.trim()) name = stripQuotes(value);
       else if (key === "description" && value.trim()) description = stripQuotes(value);
+      else if (key === "author" && value.trim()) author = stripQuotes(value);
       else if (key === "tags") {
         if (value.trim().startsWith("[")) {
           tags = parseTags(value);
@@ -75,5 +78,14 @@ export function parseFrontmatter(content: string, filename: string): ParsedSkill
     if (firstPara) description = firstPara.replace(/\s+/g, " ").slice(0, 240);
   }
 
-  return { name, description, tags };
+  return { name, description, tags, author };
+}
+
+const FRONTMATTER_RE = /^﻿?---\s*\n([\s\S]*?)\n---\s*(\n|$)/;
+
+/** Strips a leading YAML frontmatter block, for display contexts where the
+ * parsed name/description/tags are already shown elsewhere. */
+export function stripFrontmatter(content: string): string {
+  const fm = content.match(FRONTMATTER_RE);
+  return fm ? content.slice(fm[0].length).trimStart() : content;
 }

@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { X, Download, BookOpen, Code, Trash2 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { Skill } from "../../../types";
+import { stripFrontmatter } from "../lib/parseFrontmatter";
 import "./SkillDetailModal.css";
 
 interface SkillDetailModalProps {
@@ -13,6 +14,10 @@ interface SkillDetailModalProps {
 
 export function SkillDetailModal({ skill, onClose, onDelete }: SkillDetailModalProps) {
   const [mode, setMode] = useState<"reader" | "raw">("reader");
+  // Reader mode already shows name/description/tags on the left — hide the
+  // redundant frontmatter block from the rendered body. Raw mode keeps the
+  // exact file content.
+  const readerContent = useMemo(() => stripFrontmatter(skill.content), [skill.content]);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -54,6 +59,7 @@ export function SkillDetailModal({ skill, onClose, onDelete }: SkillDetailModalP
         <div className="skill-detail-grid">
           <div className="skill-detail-left">
             <h2 className="skill-detail-title">{skill.name}</h2>
+            {skill.author && <p className="skill-detail-author">by {skill.author}</p>}
             {skill.description && <p className="skill-detail-description">{skill.description}</p>}
 
             {skill.tags.length > 0 && (
@@ -63,6 +69,13 @@ export function SkillDetailModal({ skill, onClose, onDelete }: SkillDetailModalP
                     {tag}
                   </span>
                 ))}
+              </div>
+            )}
+
+            {skill.notes && (
+              <div className="skill-detail-notes">
+                <span className="skill-detail-notes-label">Notes</span>
+                <p>{skill.notes}</p>
               </div>
             )}
 
@@ -98,7 +111,7 @@ export function SkillDetailModal({ skill, onClose, onDelete }: SkillDetailModalP
 
             {mode === "reader" ? (
               <div className="skill-detail-content markdown-body">
-                <ReactMarkdown remarkPlugins={[remarkGfm]}>{skill.content}</ReactMarkdown>
+                <ReactMarkdown remarkPlugins={[remarkGfm]}>{readerContent}</ReactMarkdown>
               </div>
             ) : (
               <pre className="skill-detail-content skill-detail-raw">{skill.content}</pre>
