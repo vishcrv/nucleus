@@ -212,9 +212,16 @@
   transition: border-color var(--nc-transition-fast), color var(--nc-transition-fast);
 }
 
-.skill-upload-drop:hover {
+.skill-upload-drop:hover,
+.skill-upload-drop.is-dragging {
   border-color: rgba(255, 255, 255, 0.28);
   color: var(--nc-text);
+}
+
+.skill-upload-drop.is-dragging {
+  border-style: solid;
+  border-color: var(--nc-accent);
+  background: rgba(255, 255, 255, 0.08);
 }
 
 /* ---- Grid + cards ---- */

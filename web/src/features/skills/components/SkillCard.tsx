@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { MoreVertical, Trash2 } from "lucide-react";
+import { MoreVertical, Pencil, Trash2 } from "lucide-react";
 import type { Skill } from "../../../types";
 
 interface SkillCardProps {
   skill: Skill;
   onOpen: (skill: Skill) => void;
+  onEdit: (skill: Skill) => void;
   onDelete: (skill: Skill) => void;
 }
 
-export function SkillCard({ skill, onOpen, onDelete }: SkillCardProps) {
+export function SkillCard({ skill, onOpen, onEdit, onDelete }: SkillCardProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -55,6 +56,18 @@ export function SkillCard({ skill, onOpen, onDelete }: SkillCardProps) {
         </button>
         {menuOpen && (
           <ul className="skill-card-menu-list" role="menu">
+            <li>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onEdit(skill);
+                }}
+              >
+                <Pencil size={16} /> Edit
+              </button>
+            </li>
             <li>
               <button
                 type="button"

@@ -22,6 +22,7 @@ export function SkillsPage() {
   const [grouped, setGrouped] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [detail, setDetail] = useState<Skill | null>(null);
+  const [editing, setEditing] = useState<Skill | null>(null);
   const [deleting, setDeleting] = useState<Skill | null>(null);
 
   const { data: skills, isLoading, isError } = useQuery({
@@ -45,6 +46,20 @@ export function SkillsPage() {
     onSuccess: () => {
       invalidate();
       setUploadOpen(false);
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: ({
+      id,
+      data,
+    }: {
+      id: string;
+      data: { name: string; description: string; content: string; tags: string[]; author: string; notes: string };
+    }) => api.updateSkill(id, data),
+    onSuccess: () => {
+      invalidate();
+      setEditing(null);
     },
   });
 
@@ -108,6 +123,7 @@ export function SkillsPage() {
     if (!deleting) return;
     deleteMutation.mutate(deleting.id);
     if (detail?.id === deleting.id) setDetail(null);
+    if (editing?.id === deleting.id) setEditing(null);
     setDeleting(null);
   }
 
@@ -159,7 +175,7 @@ export function SkillsPage() {
       )}
 
       {!isLoading && !isError && filtered.length > 0 && !grouped && (
-        <SkillGrid skills={filtered} onOpen={setDetail} onDelete={setDeleting} />
+        <SkillGrid skills={filtered} onOpen={setDetail} onEdit={setEditing} onDelete={setDeleting} />
       )}
 
       {!isLoading && !isError && filtered.length > 0 && grouped && (
@@ -167,26 +183,39 @@ export function SkillsPage() {
           {groups.map(([tag, tagSkills]) => (
             <section key={tag} className="skills-group">
               <h2 className="skills-group-heading">{tag}</h2>
-              <SkillGrid skills={tagSkills} onOpen={setDetail} onDelete={setDeleting} />
+              <SkillGrid skills={tagSkills} onOpen={setDetail} onEdit={setEditing} onDelete={setDeleting} />
             </section>
           ))}
         </div>
       )}
 
-      {uploadOpen && (
+      {(uploadOpen || editing) && (
         <UploadSkillModal
-          submitting={createMutation.isPending}
-          error={createMutation.isError}
+          skill={editing}
+          submitting={editing ? updateMutation.isPending : createMutation.isPending}
+          error={editing ? updateMutation.isError : createMutation.isError}
           onClose={() => {
             setUploadOpen(false);
+            setEditing(null);
             createMutation.reset();
+            updateMutation.reset();
           }}
-          onSubmit={(data) => createMutation.mutate(data)}
+          onSubmit={(data) =>
+            editing ? updateMutation.mutate({ id: editing.id, data }) : createMutation.mutate(data)
+          }
         />
       )}
 
       {detail && (
-        <SkillDetailModal skill={detail} onClose={() => setDetail(null)} onDelete={setDeleting} />
+        <SkillDetailModal
+          skill={detail}
+          onClose={() => setDetail(null)}
+          onEdit={(skill) => {
+            setDetail(null);
+            setEditing(skill);
+          }}
+          onDelete={setDeleting}
+        />
       )}
 
       {deleting && (

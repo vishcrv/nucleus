@@ -2,8 +2,10 @@ import { useRef, useState } from "react";
 import { X, Upload } from "lucide-react";
 import { parseFrontmatter } from "../lib/parseFrontmatter";
 import { TagInput } from "./TagInput";
+import type { Skill } from "../../../types";
 
 interface UploadSkillModalProps {
+  skill?: Skill | null;
   submitting: boolean;
   error?: boolean;
   onClose: () => void;
@@ -17,14 +19,16 @@ interface UploadSkillModalProps {
   }) => void;
 }
 
-export function UploadSkillModal({ submitting, error, onClose, onSubmit }: UploadSkillModalProps) {
+export function UploadSkillModal({ skill, submitting, error, onClose, onSubmit }: UploadSkillModalProps) {
+  const isEdit = !!skill;
   const [fileName, setFileName] = useState("");
-  const [content, setContent] = useState("");
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [tags, setTags] = useState<string[]>([]);
-  const [author, setAuthor] = useState("");
-  const [notes, setNotes] = useState("");
+  const [content, setContent] = useState(skill?.content ?? "");
+  const [name, setName] = useState(skill?.name ?? "");
+  const [description, setDescription] = useState(skill?.description ?? "");
+  const [tags, setTags] = useState<string[]>(skill?.tags ?? []);
+  const [author, setAuthor] = useState(skill?.author ?? "");
+  const [notes, setNotes] = useState(skill?.notes ?? "");
+  const [isDragging, setIsDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   async function handleFile(file: File) {
@@ -36,7 +40,7 @@ export function UploadSkillModal({ submitting, error, onClose, onSubmit }: Uploa
     setDescription(parsed.description);
     setTags(parsed.tags);
     setAuthor(parsed.author);
-    setNotes("");
+    if (!isEdit) setNotes("");
   }
 
   function handleSubmit(e: React.FormEvent) {
@@ -52,6 +56,13 @@ export function UploadSkillModal({ submitting, error, onClose, onSubmit }: Uploa
     });
   }
 
+  function handleDrop(e: React.DragEvent<HTMLButtonElement>) {
+    e.preventDefault();
+    setIsDragging(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) handleFile(file);
+  }
+
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div
@@ -62,7 +73,7 @@ export function UploadSkillModal({ submitting, error, onClose, onSubmit }: Uploa
         onClick={(e) => e.stopPropagation()}
       >
         <div className="modal-header">
-          <h2 id="upload-skill-title">Upload a skill</h2>
+          <h2 id="upload-skill-title">{isEdit ? "Edit skill" : "Upload a skill"}</h2>
           <button type="button" className="modal-close" aria-label="Close" onClick={onClose}>
             <X size={20} />
           </button>
@@ -82,11 +93,23 @@ export function UploadSkillModal({ submitting, error, onClose, onSubmit }: Uploa
 
           <button
             type="button"
-            className="skill-upload-drop"
+            className={`skill-upload-drop${isDragging ? " is-dragging" : ""}`}
             onClick={() => inputRef.current?.click()}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDragging(true);
+            }}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={handleDrop}
           >
             <Upload size={18} />
-            <span>{fileName ? fileName : "Choose a .md file"}</span>
+            <span>
+              {fileName
+                ? fileName
+                : isEdit
+                  ? "Drop a .md file to replace content (optional)"
+                  : "Choose or drop a .md file"}
+            </span>
           </button>
 
           {content && (
@@ -137,7 +160,11 @@ export function UploadSkillModal({ submitting, error, onClose, onSubmit }: Uploa
             </>
           )}
 
-          {error && <p className="modal-error">Couldn't upload the skill. Is the backend running?</p>}
+          {error && (
+            <p className="modal-error">
+              Couldn't {isEdit ? "save changes" : "upload the skill"}. Is the backend running?
+            </p>
+          )}
 
           <div className="modal-footer">
             <button type="button" className="btn-secondary" onClick={onClose}>
@@ -148,7 +175,7 @@ export function UploadSkillModal({ submitting, error, onClose, onSubmit }: Uploa
               className="btn-primary"
               disabled={submitting || !name.trim() || !content.trim()}
             >
-              Save skill
+              {isEdit ? "Save changes" : "Save skill"}
             </button>
           </div>
         </form>

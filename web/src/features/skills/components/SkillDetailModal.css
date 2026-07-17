@@ -94,15 +94,17 @@
 
 .skill-detail-left-actions {
   margin-top: auto;
+  display: flex;
+  gap: 8px;
 }
 
+.skill-detail-edit,
 .skill-detail-delete {
   display: flex;
   align-items: center;
   gap: 6px;
   border: 1px solid var(--nc-glass-border);
   background: transparent;
-  color: var(--nc-danger);
   font-family: var(--nc-font-mono);
   font-size: 11px;
   text-transform: uppercase;
@@ -111,6 +113,19 @@
   border-radius: var(--nc-radius-md);
   padding: 8px 12px;
   transition: background var(--nc-transition-fast);
+}
+
+.skill-detail-edit {
+  color: var(--nc-text-secondary);
+}
+
+.skill-detail-edit:hover {
+  background: var(--nc-hover);
+  color: var(--nc-text);
+}
+
+.skill-detail-delete {
+  color: var(--nc-danger);
 }
 
 .skill-detail-delete:hover {

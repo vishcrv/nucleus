@@ -38,17 +38,42 @@ export function parseFrontmatter(content: string, filename: string): ParsedSkill
 
   if (fm) {
     const lines = fm[1].split("\n");
+    // Long values (e.g. description) are often hand-wrapped across indented
+    // continuation lines (YAML folded plain scalars). Track which field is
+    // still "open" so those lines get folded back in instead of dropped.
+    let openField: "name" | "description" | "author" | null = null;
+
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
       const m = line.match(/^([A-Za-z0-9_-]+):\s*(.*)$/);
-      if (!m) continue;
+
+      if (!m) {
+        const continuation = line.match(/^\s+(\S.*)$/);
+        if (openField && continuation) {
+          const extra = stripQuotes(continuation[1]);
+          if (extra) {
+            if (openField === "name") name = `${name} ${extra}`.trim();
+            else if (openField === "description") description = `${description} ${extra}`.trim();
+            else if (openField === "author") author = `${author} ${extra}`.trim();
+          }
+        }
+        continue;
+      }
+
       const key = m[1].toLowerCase();
       const value = m[2];
+      openField = null;
 
-      if (key === "name" && value.trim()) name = stripQuotes(value);
-      else if (key === "description" && value.trim()) description = stripQuotes(value);
-      else if (key === "author" && value.trim()) author = stripQuotes(value);
-      else if (key === "tags") {
+      if (key === "name" && value.trim()) {
+        name = stripQuotes(value);
+        openField = "name";
+      } else if (key === "description" && value.trim()) {
+        description = stripQuotes(value);
+        openField = "description";
+      } else if (key === "author" && value.trim()) {
+        author = stripQuotes(value);
+        openField = "author";
+      } else if (key === "tags") {
         if (value.trim().startsWith("[")) {
           tags = parseTags(value);
         } else {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { X, Download, BookOpen, Code, Trash2 } from "lucide-react";
+import { X, Download, BookOpen, Code, Pencil, Trash2 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { Skill } from "../../../types";
@@ -9,10 +9,11 @@ import "./SkillDetailModal.css";
 interface SkillDetailModalProps {
   skill: Skill;
   onClose: () => void;
+  onEdit: (skill: Skill) => void;
   onDelete: (skill: Skill) => void;
 }
 
-export function SkillDetailModal({ skill, onClose, onDelete }: SkillDetailModalProps) {
+export function SkillDetailModal({ skill, onClose, onEdit, onDelete }: SkillDetailModalProps) {
   const [mode, setMode] = useState<"reader" | "raw">("reader");
   // Reader mode already shows name/description/tags on the left — hide the
   // redundant frontmatter block from the rendered body. Raw mode keeps the
@@ -80,6 +81,9 @@ export function SkillDetailModal({ skill, onClose, onDelete }: SkillDetailModalP
             )}
 
             <div className="skill-detail-left-actions">
+              <button type="button" className="skill-detail-edit" onClick={() => onEdit(skill)}>
+                <Pencil size={14} /> Edit skill
+              </button>
               <button type="button" className="skill-detail-delete" onClick={() => onDelete(skill)}>
                 <Trash2 size={14} /> Delete skill
               </button>
