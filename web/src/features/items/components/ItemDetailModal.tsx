@@ -130,12 +130,13 @@ export function ItemDetailModal({
   }
 
   const meta = isNote ? "" : [item.platform, item.author].filter(Boolean).join(" · ");
-  const youtubeEmbedUrl = item.url && item.platform === "youtube" ? getYoutubeEmbedUrl(item.url) : null;
+  const youtubeEmbedUrl =
+    item.url && item.platform.toLowerCase() === "youtube" ? getYoutubeEmbedUrl(item.url) : null;
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div
-        className="modal-dialog item-detail-dialog"
+        className={`modal-dialog item-detail-dialog${youtubeEmbedUrl ? " has-video" : ""}`}
         role="dialog"
         aria-modal="true"
         aria-label="Item details"
@@ -145,7 +146,7 @@ export function ItemDetailModal({
           <X size={20} />
         </button>
 
-        <div className="item-detail-grid">
+        <div className={`item-detail-grid${youtubeEmbedUrl ? " has-video" : ""}`}>
           <div className="item-detail-left">
             {isNote ? (
               <>
@@ -259,8 +260,9 @@ export function ItemDetailModal({
                     <iframe
                       className="item-detail-youtube"
                       src={youtubeEmbedUrl}
-                      title={item.caption ?? "YouTube video"}
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      title={item.caption ?? "YouTube video player"}
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                      referrerPolicy="strict-origin-when-cross-origin"
                       allowFullScreen
                     />
                   ) : (

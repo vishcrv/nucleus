@@ -10,6 +10,11 @@
   flex-direction: column;
 }
 
+.item-detail-dialog.has-video {
+  width: min(1100px, calc(100vw - 96px));
+  height: min(680px, calc(100dvh - 96px));
+}
+
 .item-detail-close {
   position: absolute;
   top: 16px;
@@ -24,6 +29,10 @@
   gap: 24px;
   flex: 1;
   min-height: 0;
+}
+
+.item-detail-grid.has-video {
+  grid-template-columns: 360px 1fr;
 }
 
 /* ---- Left: title + notes ---- */
@@ -456,12 +465,15 @@
 @media (max-width: 720px) {
   /* Stacked on narrow screens — let the whole dialog scroll instead of forcing
      the fixed rectangle. */
-  .item-detail-dialog {
+  .item-detail-dialog,
+  .item-detail-dialog.has-video {
+    width: min(600px, calc(100vw - 32px));
     height: auto;
     max-height: calc(100dvh - 32px);
     overflow-y: auto;
   }
-  .item-detail-grid {
+  .item-detail-grid,
+  .item-detail-grid.has-video {
     grid-template-columns: 1fr;
     grid-template-rows: none;
     flex: none;
