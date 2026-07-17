@@ -3,7 +3,7 @@
   "name": "Save to Nucleus",
   "version": "1.0.0",
   "description": "Push the current tab's URL to Nucleus for sorting.",
-  "permissions": ["activeTab"],
+  "permissions": ["activeTab", "notifications"],
   "host_permissions": ["http://localhost:3000/*"],
   "background": {
     "service_worker": "background.js"
