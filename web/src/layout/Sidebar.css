@@ -36,6 +36,10 @@
   padding: 0 10px;
 }
 
+.sidebar-group-bottom {
+  margin-bottom: 12px;
+}
+
 .sidebar-icon {
   display: flex;
   align-items: center;

@@ -58,11 +58,14 @@
 
 body {
   margin: 0;
-  /* Fixed Aether backdrop with a dark scrim so the bright wave never washes
-     out text; glass surfaces (cards, sidebar, modals) blur this through. */
+  /* Fixed backdrop with a dark scrim so the wallpaper never washes out text;
+     glass surfaces (cards, sidebar, modals) blur this through. The URL/dim
+     custom properties are set on :root by the Settings wallpaper preference
+     (see layout/AppLayout.tsx); when unset, these fall back to the built-in
+     default background exactly as before. */
   background:
-    linear-gradient(rgba(5, 5, 5, 0.72), rgba(5, 5, 5, 0.72)),
-    url('/assets/bg.webp') center center / cover no-repeat fixed;
+    linear-gradient(rgba(5, 5, 5, var(--nc-wallpaper-dim, 0.72)), rgba(5, 5, 5, var(--nc-wallpaper-dim, 0.72))),
+    var(--nc-wallpaper-url, url('/assets/bg.webp')) center center / cover no-repeat fixed;
   background-color: #050505;
   color: var(--nc-text);
   font-family: var(--nc-font-sans);
@@ -123,10 +126,6 @@ code,
 
 .sortable-item:active {
   cursor: grabbing;
-}
-
-.sortable-item.is-dragging {
-  opacity: 0.4;
 }
 
 code {

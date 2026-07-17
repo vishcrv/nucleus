@@ -1,5 +1,5 @@
 import { useLocation } from "react-router-dom";
-import { Plus, Search, Home, Brain } from "lucide-react";
+import { Plus, Search, Home, Brain, Settings } from "lucide-react";
 import { useTransitionNavigate } from "../lib/routeTransition";
 import "./Sidebar.css";
 
@@ -32,9 +32,10 @@ interface SidebarProps {
   collapsed: boolean;
   onToggleCollapsed: () => void;
   onOpenSearch: () => void;
+  onOpenSettings: () => void;
 }
 
-export function Sidebar({ collapsed, onToggleCollapsed, onOpenSearch }: SidebarProps) {
+export function Sidebar({ collapsed, onToggleCollapsed, onOpenSearch, onOpenSettings }: SidebarProps) {
   const navigate = useTransitionNavigate();
   const location = useLocation();
 
@@ -51,13 +52,14 @@ export function Sidebar({ collapsed, onToggleCollapsed, onOpenSearch }: SidebarP
           className="is-collapse"
           onClick={onToggleCollapsed}
         />
+        <SidebarIconButton label="Search" icon={<Search size={18} />} onClick={onOpenSearch} />
         <SidebarIconButton
           label="Save a link"
           icon={<Plus size={18} />}
           active={isHome}
           onClick={() => navigate("/")}
         />
-        <SidebarIconButton label="Search" icon={<Search size={18} />} onClick={onOpenSearch} />
+        
         <SidebarIconButton
           label="Spaces"
           icon={<Home size={18} />}
@@ -72,13 +74,13 @@ export function Sidebar({ collapsed, onToggleCollapsed, onOpenSearch }: SidebarP
         />
       </div>
 
-      {/* <div className="sidebar-group">
-        <SidebarIconButton label="Settings" icon={<Settings size={18} />} disabled />
-        <button type="button" className="sidebar-avatar-row" title="Account" aria-label="Account" disabled>
+      <div className="sidebar-group sidebar-group-bottom">
+        <SidebarIconButton label="Settings" icon={<Settings size={18} />} onClick={onOpenSettings} />
+        {/* <button type="button" className="sidebar-avatar-row" title="Account" aria-label="Account" disabled>
           <span className="sidebar-avatar">N</span>
           <span className="sidebar-avatar-label">Account</span>
-        </button>
-      </div> */}
+        </button> */}
+      </div>
     </nav>
   );
 }
