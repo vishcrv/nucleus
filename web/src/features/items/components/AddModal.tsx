@@ -94,8 +94,8 @@ export function AddModal({
               />
             </label>
           ) : (
-            <p className="add-modal-note-hint">
-              Creates a blank note card — you'll edit its heading, description, and images right after.
+            <p className="modal-label">
+              Creates a blank note card
             </p>
           )}
 

@@ -60,7 +60,7 @@ export function CommandPalette({ onClose }: CommandPaletteProps) {
           <Search size={18} className="palette-input-icon" />
           <input
             type="text"
-            placeholder="Search all spaces…"
+            placeholder="Search"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             autoFocus
