@@ -42,6 +42,10 @@ function resolveMatch(parsed: ClassifyJson, spaces: Space[]): Space | null {
       return parent?.name === parsed.matched_parent_name;
     });
     if (byParent) return byParent;
+  } else {
+    // No parent hint means the model intends the top-level space of this name.
+    const topLevelCandidate = candidates.find((s) => !s.parent_space_id);
+    if (topLevelCandidate) return topLevelCandidate;
   }
   return null;
 }

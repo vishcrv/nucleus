@@ -134,3 +134,29 @@
   color: var(--nc-muted);
 }
 
+.pending-item-retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  border: none;
+  background: transparent;
+  color: var(--nc-muted);
+  font-family: inherit;
+  font-size: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+  padding: 0;
+  transition: color var(--nc-transition-fast);
+}
+
+.pending-item-retry:hover:not(:disabled) {
+  color: var(--nc-text-secondary);
+}
+
+.pending-item-retry:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+

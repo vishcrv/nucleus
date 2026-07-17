@@ -4,6 +4,7 @@ import { db } from "../db/client.js";
 import { ApiError } from "../lib/errors.js";
 import { detectPlatform } from "../core/detectPlatform.js";
 import { fetchCaption } from "../core/fetchCaption.js";
+import { normalizeUrl, urlFallbackText } from "../core/urlUtils.js";
 import { splitFirstSentence } from "../core/splitCaption.js";
 import { cacheImage } from "../core/cacheImage.js";
 import { classifySpace } from "../core/classifySpace.js";
@@ -15,12 +16,15 @@ export const save = new Hono();
 
 save.post("/", async (c) => {
   const body = await c.req.json<{ url?: string; space_id?: string }>();
-  const url = body.url?.trim();
+  const rawUrl = body.url?.trim();
   const targetSpaceId = body.space_id?.trim();
 
-  if (!url) {
+  if (!rawUrl) {
     throw new ApiError(400, "invalid_url", "url is required");
   }
+  // Canonical form for dedup + storage — tracking params and Instagram's
+  // plural/singular reel forms shouldn't create duplicate items.
+  const url = normalizeUrl(rawUrl);
 
   if (targetSpaceId) {
     const space = db.prepare("SELECT id FROM spaces WHERE id = ?").get(targetSpaceId);
@@ -63,9 +67,11 @@ save.post("/", async (c) => {
     thumbnail = await cacheImage(id, thumbnail);
   }
 
+  const now = new Date().toISOString();
   const item: Item = {
     id,
     url,
+    type: "url",
     platform,
     media_type: mediaType,
     caption,
@@ -77,14 +83,20 @@ save.post("/", async (c) => {
     thumbnail,
     suggested_space: null,
     status: "pending_space",
-    saved_at: new Date().toISOString(),
+    sort_order: null,
+    saved_at: now,
+    updated_at: now,
   };
+
+  // Scrape-blocked/JS-rendered sites yield no caption — fall back to URL
+  // tokens (hostname + path words) so classification still gets a signal.
+  const classifyText = caption ?? urlFallbackText(url);
 
   if (targetSpaceId) {
     // Added directly from inside a space — bypass classification.
     item.space_id = targetSpaceId;
     item.status = "saved";
-  } else if (caption) {
+  } else if (classifyText) {
     const spaces = db.prepare("SELECT * FROM spaces ORDER BY created_at ASC").all() as Space[];
     const allFolders = db.prepare("SELECT * FROM folders ORDER BY created_at ASC").all() as Folder[];
     const foldersBySpaceId = new Map<string, Folder[]>();
@@ -95,7 +107,7 @@ save.post("/", async (c) => {
     }
     try {
       const { matched, matchedFolder, suggested } = await classifySpace(
-        caption,
+        classifyText,
         platform,
         mediaType,
         spaces,
@@ -130,9 +142,15 @@ save.post("/", async (c) => {
   }
 
   db.prepare(
-    `INSERT INTO items (id, url, platform, media_type, caption, author, description, notes, space_id, folder_id, thumbnail, suggested_space, status, saved_at)
-     VALUES (@id, @url, @platform, @media_type, @caption, @author, @description, @notes, @space_id, @folder_id, @thumbnail, @suggested_space, @status, @saved_at)`,
+    `INSERT INTO items (id, url, type, platform, media_type, caption, author, description, notes, space_id, folder_id, thumbnail, suggested_space, status, sort_order, saved_at, updated_at)
+     VALUES (@id, @url, @type, @platform, @media_type, @caption, @author, @description, @notes, @space_id, @folder_id, @thumbnail, @suggested_space, @status, @sort_order, @saved_at, @updated_at)`,
   ).run(item);
+
+  // Bump the space's activity timestamp so it sorts/reads as recently
+  // updated — otherwise a space's "last updated" only ever reflects renames.
+  if (item.space_id) {
+    db.prepare("UPDATE spaces SET updated_at = ? WHERE id = ?").run(item.saved_at, item.space_id);
+  }
 
   return c.json(item, 201);
 });
