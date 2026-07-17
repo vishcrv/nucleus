@@ -1,6 +1,6 @@
-import { useNavigate } from "react-router-dom";
 import type { Space } from "../../../types";
 import { formatRelativeTime } from "../../../lib/relativeTime";
+import { useTransitionNavigate } from "../../../lib/routeTransition";
 import { SpaceOverflowMenu } from "./SpaceOverflowMenu";
 import "./SpaceCard.css";
 
@@ -21,7 +21,7 @@ export function SpaceCard({
   onArchive,
   onDelete,
 }: SpaceCardProps) {
-  const navigate = useNavigate();
+  const navigate = useTransitionNavigate();
 
   return (
     <div

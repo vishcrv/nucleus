@@ -1,3 +1,4 @@
+import type { HTMLAttributes } from "react";
 import type { Space } from "../../../types";
 import { SpaceCard } from "./SpaceCard";
 import "./SpaceGrid.css";
@@ -9,6 +10,9 @@ interface SpaceGridProps {
   onEdit: (space: Space) => void;
   onArchive: (id: string) => void;
   onDelete: (id: string) => void;
+  dragEnabled?: boolean;
+  getDragProps?: (id: string) => HTMLAttributes<HTMLDivElement>;
+  draggingId?: string | null;
 }
 
 export function SpaceGrid({
@@ -18,19 +22,27 @@ export function SpaceGrid({
   onEdit,
   onArchive,
   onDelete,
+  dragEnabled,
+  getDragProps,
+  draggingId,
 }: SpaceGridProps) {
   return (
     <div className="spaces-grid">
       {spaces.map((space) => (
-        <SpaceCard
+        <div
           key={space.id}
-          space={space}
-          isFavorite={favorites.has(space.id)}
-          onToggleFavorite={() => onToggleFavorite(space.id)}
-          onEdit={() => onEdit(space)}
-          onArchive={() => onArchive(space.id)}
-          onDelete={() => onDelete(space.id)}
-        />
+          className={dragEnabled ? `sortable-item${draggingId === space.id ? " is-dragging" : ""}` : undefined}
+          {...(dragEnabled && getDragProps ? getDragProps(space.id) : {})}
+        >
+          <SpaceCard
+            space={space}
+            isFavorite={favorites.has(space.id)}
+            onToggleFavorite={() => onToggleFavorite(space.id)}
+            onEdit={() => onEdit(space)}
+            onArchive={() => onArchive(space.id)}
+            onDelete={() => onDelete(space.id)}
+          />
+        </div>
       ))}
     </div>
   );

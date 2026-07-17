@@ -18,6 +18,8 @@ interface ItemCardProps {
 export function ItemCard({ item, onOpen, onEdit, onMove, onMoveToFolder, onArchive, onDelete }: ItemCardProps) {
   const hasMenu = onEdit || onMove || onArchive || onDelete;
   const archived = item.status === "archived";
+  const isNote = item.type === "note";
+  const thumbnail = item.thumbnail ?? item.images?.[0]?.path ?? null;
 
   return (
     <div className={`item-card${archived ? " is-archived" : ""}`}>
@@ -25,7 +27,7 @@ export function ItemCard({ item, onOpen, onEdit, onMove, onMoveToFolder, onArchi
         type="button"
         className="item-card-link"
         onClick={(e) => {
-          if (e.ctrlKey || e.metaKey) {
+          if ((e.ctrlKey || e.metaKey) && item.url) {
             window.open(item.url, "_blank", "noopener,noreferrer");
             return;
           }
@@ -34,10 +36,10 @@ export function ItemCard({ item, onOpen, onEdit, onMove, onMoveToFolder, onArchi
       >
         <div className="item-card-thumb">
           <ThumbImage
-            src={item.thumbnail}
+            src={thumbnail}
             alt={item.caption ? item.caption.slice(0, 80) : `${item.platform} preview`}
           />
-          <PlatformBadge platform={item.platform} url={item.url} />
+          {!isNote && <PlatformBadge platform={item.platform} url={item.url ?? ""} />}
           {archived && <span className="item-card-archived-badge">Archived</span>}
         </div>
 

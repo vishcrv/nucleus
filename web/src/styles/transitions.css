@@ -1,0 +1,10 @@
+/* Page transition via the View Transitions API — a plain crossfade, scoped to
+   `main-content` (see layout/AppLayout.css) rather than the default `root`
+   group, so the sidebar (never actually changed by React Router) isn't
+   captured in the animated snapshot and stays static. */
+
+::view-transition-old(main-content),
+::view-transition-new(main-content) {
+  animation-duration: 0.2s;
+  animation-timing-function: ease-out;
+}

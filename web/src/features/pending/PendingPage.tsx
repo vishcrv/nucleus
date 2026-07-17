@@ -1,21 +1,76 @@
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Inbox } from "lucide-react";
 import { api } from "../../lib/api";
 import { optimisticList } from "../../lib/optimistic";
+import { useTransitionLinkProps } from "../../lib/routeTransition";
+import { useDragReorder } from "../../lib/useDragReorder";
+import { SortDropdown } from "../../components/SortDropdown";
 import type { Item } from "../../types";
 import { EmptyItems } from "../items/components/EmptyItems";
 import type { ResolveAction } from "../items/components/ResolveSpaceControls";
 import { PendingItemCard } from "./components/PendingItemCard";
 import "./PendingPage.css";
 
+type PendingSortOption = "recently_saved" | "last_updated" | "custom";
+
+const SORT_OPTIONS: { value: PendingSortOption; label: string }[] = [
+  { value: "recently_saved", label: "Recently saved" },
+  { value: "last_updated", label: "Last updated" },
+  { value: "custom", label: "Custom order" },
+];
+
 export function PendingPage() {
   const queryClient = useQueryClient();
+  const backLinkProps = useTransitionLinkProps("/");
+  const [sort, setSort] = useState<PendingSortOption>("recently_saved");
 
   const { data: items, isLoading, isError } = useQuery({
     queryKey: ["items", { status: "pending_space" }],
     queryFn: () => api.getItems({ status: "pending_space" }),
   });
+
+  const sortedItems = useMemo(() => {
+    if (!items) return [];
+    const sorted = [...items];
+    switch (sort) {
+      case "last_updated":
+        sorted.sort(
+          (a, b) =>
+            new Date(b.updated_at ?? b.saved_at).getTime() - new Date(a.updated_at ?? a.saved_at).getTime(),
+        );
+        break;
+      case "custom":
+        sorted.sort((a, b) => {
+          const ao = a.sort_order ?? Number.POSITIVE_INFINITY;
+          const bo = b.sort_order ?? Number.POSITIVE_INFINITY;
+          if (ao !== bo) return ao - bo;
+          return new Date(a.saved_at).getTime() - new Date(b.saved_at).getTime();
+        });
+        break;
+      case "recently_saved":
+      default:
+        sorted.sort((a, b) => new Date(b.saved_at).getTime() - new Date(a.saved_at).getTime());
+        break;
+    }
+    return sorted;
+  }, [items, sort]);
+
+  const isCustomSort = sort === "custom";
+  const reorderMutation = useMutation({
+    mutationFn: (ids: string[]) => api.reorderItems(ids),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["items"] }),
+  });
+  const { order, draggingId, getDragProps } = useDragReorder({
+    ids: useMemo(() => sortedItems.map((i) => i.id), [sortedItems]),
+    enabled: isCustomSort,
+    onReorder: (ids) => reorderMutation.mutate(ids),
+  });
+  const itemById = useMemo(() => new Map(sortedItems.map((i) => [i.id, i])), [sortedItems]);
+  const orderedItems = isCustomSort
+    ? order.map((id) => itemById.get(id)).filter((i): i is Item => i !== undefined)
+    : sortedItems;
 
   // Optimistic: accept/custom/existing remove the card from Pending now; decline
   // just clears the suggestion in place. Rolls back + reconciles on settle.
@@ -43,14 +98,28 @@ export function PendingPage() {
     ),
   });
 
+  // Re-run classification for an item that failed/skipped sorting.
+  const retry = useMutation({
+    mutationFn: (itemId: string) => api.classifyItem(itemId),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ["items"] });
+      queryClient.invalidateQueries({ queryKey: ["spaces"] });
+    },
+  });
+
   return (
     <div className="pending-page">
-      <Link to="/" className="pending-back">
+      <Link to="/" className="pending-back" {...backLinkProps}>
         <ArrowLeft size={16} /> Home
       </Link>
 
       <header className="pending-header">
-        <h1>Pending</h1>
+        <div className="pending-header-row">
+          <h1>Pending</h1>
+          {items && items.length > 0 && (
+            <SortDropdown value={sort} options={SORT_OPTIONS} onChange={setSort} />
+          )}
+        </div>
         {items && <p className="pending-count">{items.length} item{items.length === 1 ? "" : "s"} awaiting a space</p>}
       </header>
 
@@ -67,14 +136,23 @@ export function PendingPage() {
 
       {!isLoading && !isError && items && items.length > 0 && (
         <div className="pending-grid">
-          {items.map((item) => (
-            <PendingItemCard
+          {orderedItems.map((item) => (
+            <div
               key={item.id}
-              item={item}
-              resolving={resolve.isPending && resolve.variables?.itemId === item.id}
-              onResolve={(body) => resolve.mutate({ itemId: item.id, body })}
-              onDelete={() => remove.mutate(item.id)}
-            />
+              className={isCustomSort ? `sortable-item${draggingId === item.id ? " is-dragging" : ""}` : undefined}
+              {...(isCustomSort ? getDragProps(item.id) : {})}
+            >
+              <PendingItemCard
+                item={item}
+                resolving={
+                  (resolve.isPending && resolve.variables?.itemId === item.id) ||
+                  (retry.isPending && retry.variables === item.id)
+                }
+                onResolve={(body) => resolve.mutate({ itemId: item.id, body })}
+                onRetry={() => retry.mutate(item.id)}
+                onDelete={() => remove.mutate(item.id)}
+              />
+            </div>
           ))}
         </div>
       )}

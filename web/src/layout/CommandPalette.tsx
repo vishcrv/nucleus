@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Search, X } from "lucide-react";
 import { api } from "../lib/api";
 import { ThumbImage } from "../features/items/components/ThumbImage";
+import { useTransitionNavigate } from "../lib/routeTransition";
 import "./CommandPalette.css";
 
 interface CommandPaletteProps {
@@ -13,7 +13,7 @@ interface CommandPaletteProps {
 export function CommandPalette({ onClose }: CommandPaletteProps) {
   const [input, setInput] = useState("");
   const [query, setQuery] = useState("");
-  const navigate = useNavigate();
+  const navigate = useTransitionNavigate();
 
   useEffect(() => {
     const timer = setTimeout(() => setQuery(input.trim()), 200);
@@ -83,7 +83,7 @@ export function CommandPalette({ onClose }: CommandPaletteProps) {
                   <ThumbImage src={item.thumbnail} alt="" />
                 </div>
                 <div className="palette-result-body">
-                  <p className="palette-result-caption">{item.caption ?? item.url}</p>
+                  <p className="palette-result-caption">{item.caption ?? item.url ?? "Untitled note"}</p>
                   <p className="palette-result-meta">
                     {item.author && <span>{item.author}</span>}
                     <span>{space ? space.name : "Unsorted"}</span>

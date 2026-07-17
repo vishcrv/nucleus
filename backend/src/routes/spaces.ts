@@ -6,6 +6,28 @@ import type { Space } from "../types.js";
 
 export const spaces = new Hono();
 
+// Sub-space cards can have a custom accent color, stored as either a bare
+// hue "h" (legacy — pre-dates adjustable saturation/lightness) or "h,s,l".
+function parseColor(value: string | null | undefined): string | null {
+  if (value === undefined || value === null || value === "") return null;
+  const parts = value.split(",").map(Number);
+  if (parts.length !== 1 && parts.length !== 3) {
+    throw new ApiError(400, "invalid_color", "color must be \"h\" or \"h,s,l\"");
+  }
+  const [h, s, l] = parts;
+  if (!Number.isInteger(h) || h < 0 || h > 359) {
+    throw new ApiError(400, "invalid_color", "hue must be an integer between 0 and 359");
+  }
+  if (parts.length === 3) {
+    for (const [name, n] of [["saturation", s], ["lightness", l]] as const) {
+      if (!Number.isInteger(n) || n < 0 || n > 100) {
+        throw new ApiError(400, "invalid_color", `${name} must be an integer between 0 and 100`);
+      }
+    }
+  }
+  return parts.join(",");
+}
+
 export function findOrCreateSpaceByName(name: string): Space {
   const existing = db
     .prepare("SELECT * FROM spaces WHERE name = ? AND parent_space_id IS NULL")
@@ -19,12 +41,14 @@ export function findOrCreateSpaceByName(name: string): Space {
     emoji: null,
     description: null,
     parent_space_id: null,
+    color: null,
+    sort_order: null,
     created_at: now,
     updated_at: now,
   };
   db.prepare(
-    `INSERT INTO spaces (id, name, emoji, description, parent_space_id, created_at, updated_at)
-     VALUES (@id, @name, @emoji, @description, @parent_space_id, @created_at, @updated_at)`,
+    `INSERT INTO spaces (id, name, emoji, description, parent_space_id, color, sort_order, created_at, updated_at)
+     VALUES (@id, @name, @emoji, @description, @parent_space_id, @color, @sort_order, @created_at, @updated_at)`,
   ).run(space);
   return space;
 }
@@ -37,6 +61,21 @@ spaces.get("/", (c) => {
   return c.json(rows);
 });
 
+// Custom drag-and-drop ordering: assigns sort_order = array index for each
+// id, scoped to whatever group the frontend reordered (top-level spaces, or
+// the sub-spaces of one parent).
+spaces.post("/reorder", async (c) => {
+  const body = await c.req.json<{ ids: string[] }>();
+  if (!Array.isArray(body.ids) || body.ids.length === 0) {
+    throw new ApiError(400, "invalid_ids", "ids must be a non-empty array");
+  }
+  const setOrder = db.prepare("UPDATE spaces SET sort_order = ? WHERE id = ?");
+  db.transaction(() => {
+    body.ids.forEach((id, index) => setOrder.run(index, id));
+  })();
+  return c.json({ ok: true });
+});
+
 spaces.post("/", async (c) => {
   const body = await c.req.json<{
     id?: string;
@@ -44,6 +83,7 @@ spaces.post("/", async (c) => {
     emoji?: string;
     description?: string;
     parent_space_id?: string;
+    color?: string | null;
   }>();
 
   if (!body.name || !body.name.trim()) {
@@ -83,13 +123,15 @@ spaces.post("/", async (c) => {
     emoji: body.emoji ?? null,
     description: body.description ?? null,
     parent_space_id: parentSpaceId,
+    color: parseColor(body.color),
+    sort_order: null,
     created_at: now,
     updated_at: now,
   };
 
   db.prepare(
-    `INSERT INTO spaces (id, name, emoji, description, parent_space_id, created_at, updated_at)
-     VALUES (@id, @name, @emoji, @description, @parent_space_id, @created_at, @updated_at)`,
+    `INSERT INTO spaces (id, name, emoji, description, parent_space_id, color, sort_order, created_at, updated_at)
+     VALUES (@id, @name, @emoji, @description, @parent_space_id, @color, @sort_order, @created_at, @updated_at)`,
   ).run(space);
 
   return c.json(space, 201);
@@ -97,7 +139,7 @@ spaces.post("/", async (c) => {
 
 spaces.patch("/:id", async (c) => {
   const id = c.req.param("id");
-  const body = await c.req.json<{ name?: string; emoji?: string; description?: string }>();
+  const body = await c.req.json<{ name?: string; emoji?: string; description?: string; color?: string | null }>();
 
   const existing = db.prepare("SELECT * FROM spaces WHERE id = ?").get(id) as Space | undefined;
   if (!existing) {
@@ -119,11 +161,12 @@ spaces.patch("/:id", async (c) => {
     name: trimmedName || existing.name,
     emoji: body.emoji !== undefined ? body.emoji : existing.emoji,
     description: body.description !== undefined ? body.description : existing.description,
+    color: body.color !== undefined ? parseColor(body.color) : existing.color,
     updated_at: new Date().toISOString(),
   };
 
   db.prepare(
-    `UPDATE spaces SET name = @name, emoji = @emoji, description = @description, updated_at = @updated_at
+    `UPDATE spaces SET name = @name, emoji = @emoji, description = @description, color = @color, updated_at = @updated_at
      WHERE id = @id`,
   ).run(updated);
 

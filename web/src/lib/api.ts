@@ -1,4 +1,4 @@
-import type { Folder, Item, Skill, Space } from "../types";
+import type { Folder, Item, ItemImage, Skill, Space } from "../types";
 
 export const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:3000";
 
@@ -22,13 +22,21 @@ export const api = {
     return request<Space[]>(`/api/spaces${query}`);
   },
 
-  createSpace: (data: { name: string; emoji?: string; description?: string; parent_space_id?: string }) =>
-    request<Space>("/api/spaces", { method: "POST", body: JSON.stringify(data) }),
+  createSpace: (data: {
+    name: string;
+    emoji?: string;
+    description?: string;
+    parent_space_id?: string;
+    color?: string | null;
+  }) => request<Space>("/api/spaces", { method: "POST", body: JSON.stringify(data) }),
 
-  updateSpace: (id: string, data: Partial<Pick<Space, "name" | "emoji" | "description">>) =>
+  updateSpace: (id: string, data: Partial<Pick<Space, "name" | "emoji" | "description" | "color">>) =>
     request<Space>(`/api/spaces/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
 
   deleteSpace: (id: string) => request<void>(`/api/spaces/${id}`, { method: "DELETE" }),
+
+  reorderSpaces: (ids: string[]) =>
+    request<{ ok: boolean }>("/api/spaces/reorder", { method: "POST", body: JSON.stringify({ ids }) }),
 
   getFolders: (spaceId: string) => request<Folder[]>(`/api/folders?space_id=${spaceId}`),
 
@@ -60,10 +68,13 @@ export const api = {
       | { action: "decline" },
   ) => request<Item>(`/api/items/${id}/resolve`, { method: "POST", body: JSON.stringify(body) }),
 
+  classifyItem: (id: string) => request<Item>(`/api/items/${id}/classify`, { method: "POST" }),
+
   updateItem: (
     id: string,
     data: {
       caption?: string;
+      description?: string;
       notes?: string;
       space_id?: string;
       folder_id?: string | null;
@@ -71,12 +82,47 @@ export const api = {
     },
   ) => request<Item>(`/api/items/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
 
+  createNote: (data: { space_id?: string; folder_id?: string | null }) =>
+    request<Item>("/api/items/note", { method: "POST", body: JSON.stringify(data) }),
+
+  uploadItemImages: async (id: string, files: File[]) => {
+    const form = new FormData();
+    files.forEach((f) => form.append("files", f));
+    const res = await fetch(`${BASE_URL}/api/items/${id}/images`, { method: "POST", body: form });
+    if (!res.ok) {
+      throw new Error(`POST /api/items/${id}/images failed: ${res.status}`);
+    }
+    return res.json() as Promise<ItemImage[]>;
+  },
+
+  deleteItemImage: (id: string, imageId: string) =>
+    request<void>(`/api/items/${id}/images/${imageId}`, { method: "DELETE" }),
+
   deleteItem: (id: string) => request<void>(`/api/items/${id}`, { method: "DELETE" }),
+
+  reorderItems: (ids: string[]) =>
+    request<{ ok: boolean }>("/api/items/reorder", { method: "POST", body: JSON.stringify({ ids }) }),
+
+  uploadItemThumbnail: async (id: string, file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    const res = await fetch(`${BASE_URL}/api/items/${id}/thumbnail`, { method: "POST", body: form });
+    if (!res.ok) {
+      throw new Error(`POST /api/items/${id}/thumbnail failed: ${res.status}`);
+    }
+    return res.json() as Promise<Item>;
+  },
 
   getSkills: () => request<Skill[]>("/api/skills"),
 
-  createSkill: (data: { name: string; description?: string; content: string; tags?: string[] }) =>
-    request<Skill>("/api/skills", { method: "POST", body: JSON.stringify(data) }),
+  createSkill: (data: {
+    name: string;
+    description?: string;
+    content: string;
+    tags?: string[];
+    author?: string;
+    notes?: string;
+  }) => request<Skill>("/api/skills", { method: "POST", body: JSON.stringify(data) }),
 
   deleteSkill: (id: string) => request<void>(`/api/skills/${id}`, { method: "DELETE" }),
 

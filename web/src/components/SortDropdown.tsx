@@ -1,14 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
-import { SORT_OPTIONS, type SpaceSortOption } from "../types";
 import "./SortDropdown.css";
 
-interface SortDropdownProps {
-  value: SpaceSortOption;
-  onChange: (value: SpaceSortOption) => void;
+interface SortOption<T extends string> {
+  value: T;
+  label: string;
 }
 
-export function SortDropdown({ value, onChange }: SortDropdownProps) {
+interface SortDropdownProps<T extends string> {
+  value: T;
+  options: SortOption<T>[];
+  onChange: (value: T) => void;
+}
+
+export function SortDropdown<T extends string>({ value, options, onChange }: SortDropdownProps<T>) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -23,7 +28,7 @@ export function SortDropdown({ value, onChange }: SortDropdownProps) {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [open]);
 
-  const current = SORT_OPTIONS.find((o) => o.value === value) ?? SORT_OPTIONS[0];
+  const current = options.find((o) => o.value === value) ?? options[0];
 
   return (
     <div className="sort-dropdown" ref={rootRef}>
@@ -40,7 +45,7 @@ export function SortDropdown({ value, onChange }: SortDropdownProps) {
       </button>
       {open && (
         <ul className="sort-dropdown-menu" role="listbox">
-          {SORT_OPTIONS.map((option) => (
+          {options.map((option) => (
             <li key={option.value}>
               <button
                 type="button"

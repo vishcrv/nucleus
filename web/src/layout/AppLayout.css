@@ -11,6 +11,10 @@
   min-width: 0;
   margin-left: 56px;
   transition: margin-left var(--nc-transition);
+  /* Scopes the page-transition animation (styles/transitions.css) to just the
+     routed content, so the sidebar — a persistent sibling that never actually
+     changes — is excluded and stays completely still during navigation. */
+  view-transition-name: main-content;
 }
 
 .app-main.is-shifted {

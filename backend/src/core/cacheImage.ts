@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const MEDIA_DIR = join(process.cwd(), "media");
+export const MEDIA_DIR = join(process.cwd(), "media");
 mkdirSync(MEDIA_DIR, { recursive: true });
 
 // Instagram thumbnails are signed CDN URLs (scontent.cdninstagram.com) that

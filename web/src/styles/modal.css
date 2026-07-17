@@ -36,6 +36,47 @@
   animation: modal-dialog-in var(--nc-transition);
 }
 
+/* Sub-space create/edit gets a live card preview alongside the form. */
+.modal-dialog.has-preview {
+  width: 720px;
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+}
+
+.modal-preview-pane {
+  flex-shrink: 0;
+  width: 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.modal-preview-label {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--nc-muted);
+}
+
+/* The preview card is a static mirror of the real thing, not clickable —
+   neutralize the interactive hover/focus lift it'd otherwise inherit. */
+.modal-preview-pane .sub-space-card {
+  cursor: default;
+}
+
+.modal-preview-pane .sub-space-card:hover,
+.modal-preview-pane .sub-space-card:focus-visible {
+  transform: none;
+  border-color: var(--nc-glass-border);
+}
+
+.modal-form-pane {
+  flex: 1;
+  min-width: 0;
+}
+
 @keyframes modal-dialog-in {
   from {
     opacity: 0;
@@ -134,6 +175,127 @@
 .modal-field textarea:focus {
   outline: none;
   border-color: #7aa2ff;
+}
+
+.modal-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.add-modal-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  margin-bottom: 16px;
+  border-radius: var(--nc-radius-md);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--nc-glass-border);
+}
+
+.add-modal-tabs button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  color: var(--nc-text-secondary);
+  font-size: 13px;
+  cursor: pointer;
+  border-radius: 6px;
+  padding: 8px 10px;
+  transition: background var(--nc-transition-fast), color var(--nc-transition-fast);
+}
+
+.add-modal-tabs button:hover {
+  color: var(--nc-text);
+}
+
+.add-modal-tabs button.is-active {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--nc-text);
+}
+
+.add-modal-note-hint {
+  margin: 0 0 20px;
+  font-size: 13px;
+  color: var(--nc-text-secondary);
+}
+
+.edit-item-thumb-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.edit-item-thumb-preview {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  flex-shrink: 0;
+  border-radius: var(--nc-radius-md);
+  background: var(--nc-surface);
+  border: 1px solid var(--nc-glass-border);
+  overflow: hidden;
+}
+
+.edit-item-thumb-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.edit-item-thumb-row .btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.modal-label-row .modal-label {
+  margin-bottom: 0;
+}
+
+/* Same recipe as .auto-mode-switch/.auto-mode-knob (AutoModeToggle.css) —
+   reused visual language for the app's one other toggle. */
+.color-toggle-switch {
+  position: relative;
+  flex-shrink: 0;
+  width: 36px;
+  height: 20px;
+  border-radius: 999px;
+  border: none;
+  background: var(--nc-surface);
+  cursor: pointer;
+  transition: background var(--nc-transition-fast);
+}
+
+.color-toggle-switch.is-on {
+  background: var(--nc-accent);
+}
+
+.color-toggle-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #ffffff;
+  transition: transform var(--nc-transition-fast);
+}
+
+.color-toggle-switch.is-on .color-toggle-knob {
+  transform: translateX(16px);
+  background: #050505;
+}
+
+.modal-color-off-hint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--nc-muted);
 }
 
 .modal-error {

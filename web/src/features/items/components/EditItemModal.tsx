@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
-import { X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { X, Upload } from "lucide-react";
 import type { Item, Space } from "../../../types";
+import { api } from "../../../lib/api";
+import { ThumbImage } from "./ThumbImage";
 
 interface EditItemModalProps {
   item: Item;
@@ -9,6 +11,7 @@ interface EditItemModalProps {
   error?: boolean;
   onClose: () => void;
   onSubmit: (data: { caption: string; space_id: string }) => void;
+  onThumbnailUploaded?: (item: Item) => void;
 }
 
 export function EditItemModal({
@@ -18,9 +21,31 @@ export function EditItemModal({
   error,
   onClose,
   onSubmit,
+  onThumbnailUploaded,
 }: EditItemModalProps) {
   const [caption, setCaption] = useState(item.caption ?? "");
   const [spaceId, setSpaceId] = useState(item.space_id ?? "");
+  const [thumbnail, setThumbnail] = useState(item.thumbnail);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setUploading(true);
+    setUploadError(false);
+    try {
+      const updated = await api.uploadItemThumbnail(item.id, file);
+      setThumbnail(updated.thumbnail);
+      onThumbnailUploaded?.(updated);
+    } catch {
+      setUploadError(true);
+    } finally {
+      setUploading(false);
+    }
+  }
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -53,6 +78,31 @@ export function EditItemModal({
         </div>
 
         <form onSubmit={handleSubmit}>
+          <div className="modal-field">
+            <span className="modal-label">Thumbnail</span>
+            <div className="edit-item-thumb-row">
+              <div className="edit-item-thumb-preview">
+                <ThumbImage src={thumbnail} alt={caption || "Item thumbnail"} />
+              </div>
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={uploading}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <Upload size={14} /> {uploading ? "Uploading…" : "Upload image"}
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                hidden
+                onChange={handleFileChange}
+              />
+            </div>
+            {uploadError && <p className="modal-error">Couldn't upload that image.</p>}
+          </div>
+
           <label className="modal-field">
             <span className="modal-label">Caption</span>
             <textarea

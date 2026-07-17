@@ -1,5 +1,6 @@
-import { useNavigate, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { Plus, Search, Home, Brain } from "lucide-react";
+import { useTransitionNavigate } from "../lib/routeTransition";
 import "./Sidebar.css";
 
 interface SidebarIconButtonProps {
@@ -34,7 +35,7 @@ interface SidebarProps {
 }
 
 export function Sidebar({ collapsed, onToggleCollapsed, onOpenSearch }: SidebarProps) {
-  const navigate = useNavigate();
+  const navigate = useTransitionNavigate();
   const location = useLocation();
 
   const isHome = location.pathname === "/" || location.pathname === "/pending";

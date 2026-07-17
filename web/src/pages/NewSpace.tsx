@@ -1,12 +1,14 @@
 import { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
+import { useTransitionNavigate, useTransitionLinkProps } from "../lib/routeTransition";
 
 export function NewSpace() {
   const [name, setName] = useState("");
   const [emoji, setEmoji] = useState("");
-  const navigate = useNavigate();
+  const navigate = useTransitionNavigate();
+  const backLinkProps = useTransitionLinkProps("/");
   const queryClient = useQueryClient();
 
   const mutation = useMutation({
@@ -25,7 +27,7 @@ export function NewSpace() {
 
   return (
     <div className="page">
-      <Link to="/">&larr; Back</Link>
+      <Link to="/" {...backLinkProps}>&larr; Back</Link>
       <h1>New Space</h1>
       <form className="new-space-form" onSubmit={handleSubmit}>
         <input

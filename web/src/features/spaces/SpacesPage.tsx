@@ -3,12 +3,13 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import type { Space } from "../../types";
+import { SortDropdown } from "../../components/SortDropdown";
+import { useDragReorder } from "../../lib/useDragReorder";
 import { SpacesSearchBar } from "./components/SpacesSearchBar";
-import { SortDropdown } from "./components/SortDropdown";
 import { SpaceGrid } from "./components/SpaceGrid";
 import { EmptyState } from "./components/EmptyState";
 import { CreateSpaceModal } from "./components/CreateSpaceModal";
-import type { SpaceSortOption } from "./types";
+import { SORT_OPTIONS, type SpaceSortOption } from "./types";
 import "./SpacesPage.css";
 
 export function SpacesPage() {
@@ -61,6 +62,13 @@ export function SpacesPage() {
     },
   });
 
+  const reorderMutation = useMutation({
+    mutationFn: (ids: string[]) => api.reorderSpaces(ids),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["spaces"] });
+    },
+  });
+
   function closeModal() {
     setModalTarget(null);
     createMutation.reset();
@@ -104,6 +112,14 @@ export function SpacesPage() {
       case "favorites":
         sorted.sort((a, b) => Number(favorites.has(b.id)) - Number(favorites.has(a.id)));
         break;
+      case "custom":
+        sorted.sort((a, b) => {
+          const ao = a.sort_order ?? Number.POSITIVE_INFINITY;
+          const bo = b.sort_order ?? Number.POSITIVE_INFINITY;
+          if (ao !== bo) return ao - bo;
+          return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+        });
+        break;
       case "last_updated":
       default:
         sorted.sort(
@@ -116,6 +132,17 @@ export function SpacesPage() {
     return sorted;
   }, [spaces, search, sort, archived, favorites]);
 
+  const isCustomSort = sort === "custom";
+  const { order, draggingId, getDragProps } = useDragReorder({
+    ids: useMemo(() => visibleSpaces.map((s) => s.id), [visibleSpaces]),
+    enabled: isCustomSort,
+    onReorder: (ids) => reorderMutation.mutate(ids),
+  });
+  const spaceById = useMemo(() => new Map(visibleSpaces.map((s) => [s.id, s])), [visibleSpaces]);
+  const orderedVisibleSpaces = isCustomSort
+    ? order.map((id) => spaceById.get(id)).filter((s): s is Space => s !== undefined)
+    : visibleSpaces;
+
   const editingSpace = modalTarget && modalTarget !== "new" ? modalTarget : null;
 
   return (
@@ -124,7 +151,7 @@ export function SpacesPage() {
         <h1 className="spaces-title">Spaces</h1>
         <div className="spaces-toolbar">
           <SpacesSearchBar value={search} onChange={setSearch} />
-          <SortDropdown value={sort} onChange={setSort} />
+          <SortDropdown value={sort} options={SORT_OPTIONS} onChange={setSort} />
           <button type="button" className="btn-primary btn-sm" onClick={() => setModalTarget("new")}>
             New Space
           </button>
@@ -140,12 +167,15 @@ export function SpacesPage() {
 
       {!isLoading && !isError && visibleSpaces.length > 0 && (
         <SpaceGrid
-          spaces={visibleSpaces}
+          spaces={orderedVisibleSpaces}
           favorites={favorites}
           onToggleFavorite={toggleFavorite}
           onEdit={(space) => setModalTarget(space)}
           onArchive={toggleArchive}
           onDelete={(id) => deleteMutation.mutate(id)}
+          dragEnabled={isCustomSort}
+          getDragProps={getDragProps}
+          draggingId={draggingId}
         />
       )}
 

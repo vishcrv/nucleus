@@ -1,0 +1,74 @@
+.hue-slider {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hue-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hue-slider-row-secondary {
+  padding-left: 32px;
+}
+
+.hue-slider-sub-label {
+  width: 72px;
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--nc-muted);
+}
+
+.hue-slider-swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid var(--nc-glass-border);
+  flex-shrink: 0;
+}
+
+.hue-slider-input {
+  flex: 1;
+  -webkit-appearance: none;
+  appearance: none;
+  height: 8px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.hue-slider-input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--nc-text);
+  border: 2px solid var(--nc-bg);
+  cursor: pointer;
+}
+
+.hue-slider-input::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--nc-text);
+  border: 2px solid var(--nc-bg);
+  cursor: pointer;
+}
+
+.hue-slider-clear {
+  border: none;
+  background: transparent;
+  color: var(--nc-muted);
+  font-size: 12px;
+  cursor: pointer;
+  padding: 0;
+  white-space: nowrap;
+  transition: color var(--nc-transition-fast);
+}
+
+.hue-slider-clear:hover {
+  color: var(--nc-text-secondary);
+}

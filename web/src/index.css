@@ -69,6 +69,16 @@ body {
   min-height: 100svh;
 }
 
+/* Form controls don't inherit the page font by default (browser UA style) —
+   pull them onto Inter too. Low specificity, so any component that sets its
+   own font-family (e.g. the JetBrains Mono counters/timestamps) still wins. */
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
 h1,
 h2 {
   font-family: var(--heading);
@@ -104,6 +114,19 @@ code,
   display: inline-flex;
   border-radius: 4px;
   color: var(--text-h);
+}
+
+/* Wrapper around a draggable card when a page's "Custom" sort is active. */
+.sortable-item {
+  cursor: grab;
+}
+
+.sortable-item:active {
+  cursor: grabbing;
+}
+
+.sortable-item.is-dragging {
+  opacity: 0.4;
 }
 
 code {

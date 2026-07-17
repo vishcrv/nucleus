@@ -1,29 +1,44 @@
 import { useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Layers, Plus } from "lucide-react";
+import { Layers, Plus } from "lucide-react";
 import { api } from "../../lib/api";
 import { optimisticList } from "../../lib/optimistic";
+import { buildSpaceMoveTargets } from "../../lib/moveTargets";
+import { useTransitionNavigate } from "../../lib/routeTransition";
+import { useDragReorder } from "../../lib/useDragReorder";
+import { SortDropdown } from "../../components/SortDropdown";
 import type { Folder, Item, Space } from "../../types";
 import { ItemGrid } from "../items/components/ItemGrid";
 import { EditItemModal } from "../items/components/EditItemModal";
 import { ItemDetailModal } from "../items/components/ItemDetailModal";
 import { MoveToModal } from "../items/components/MoveToModal";
-import { AddUrlModal } from "../items/components/AddUrlModal";
+import { AddModal } from "../items/components/AddModal";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { EmptyItems } from "../items/components/EmptyItems";
 import { FolderRail } from "./components/FolderRail";
 import { CreateFolderModal } from "./components/CreateFolderModal";
-import { SubSpaceRail } from "./components/SubSpaceRail";
+import { SubSpaceGrid } from "./components/SubSpaceGrid";
 import { CreateSpaceModal } from "../spaces/components/CreateSpaceModal";
 import "./SpaceDetailPage.css";
 
+type ItemSortOption = "last_updated" | "recently_saved" | "caption" | "custom";
+
+const ITEM_SORT_OPTIONS: { value: ItemSortOption; label: string }[] = [
+  { value: "last_updated", label: "Last updated" },
+  { value: "recently_saved", label: "Recently saved" },
+  { value: "caption", label: "Name (A-Z)" },
+  { value: "custom", label: "Custom order" },
+];
+
 export function SpaceDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
+  const navigate = useTransitionNavigate();
   const queryClient = useQueryClient();
 
   const [showArchived, setShowArchived] = useState(false);
+  const [sort, setSort] = useState<ItemSortOption>("last_updated");
+  const [groupedByFolder, setGroupedByFolder] = useState(false);
   const [editing, setEditing] = useState<Item | null>(null);
   const [detail, setDetail] = useState<Item | null>(null);
   const [moving, setMoving] = useState<Item | null>(null);
@@ -58,19 +73,11 @@ export function SpaceDetailPage() {
     [spaces, id],
   );
 
-  const moveTargets = useMemo(() => {
-    if (!spaces) return [];
-    const topLevel = spaces.filter((s) => !s.parent_space_id);
-    return topLevel.flatMap((s) => [
-      s,
-      ...spaces
-        .filter((sub) => sub.parent_space_id === s.id)
-        .map((sub) => ({ ...sub, name: `${s.name} / ${sub.name}` })),
-    ]);
-  }, [spaces]);
+  const moveTargets = useMemo(() => buildSpaceMoveTargets(spaces), [spaces]);
 
   const createSubSpaceMutation = useMutation({
-    mutationFn: (data: { name: string; description: string; parent_space_id?: string }) => api.createSpace(data),
+    mutationFn: (data: { name: string; description: string; parent_space_id?: string; color?: string | null }) =>
+      api.createSpace(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["spaces"] });
       setCreatingSubSpace(false);
@@ -78,8 +85,13 @@ export function SpaceDetailPage() {
   });
 
   const renameSubSpaceMutation = useMutation({
-    mutationFn: ({ id, data }: { id: string; data: { name: string; description: string } }) =>
-      api.updateSpace(id, data),
+    mutationFn: ({
+      id,
+      data,
+    }: {
+      id: string;
+      data: { name: string; description: string; color?: string | null };
+    }) => api.updateSpace(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["spaces"] });
       setEditingSubSpace(null);
@@ -154,6 +166,11 @@ export function SpaceDetailPage() {
     ),
   });
 
+  const reorderMutation = useMutation({
+    mutationFn: (ids: string[]) => api.reorderItems(ids),
+    onSuccess: () => invalidate(),
+  });
+
   // Optimistic: remove from the current view immediately; the target space
   // refetches on settle.
   const moveMutation = useMutation({
@@ -188,12 +205,41 @@ export function SpaceDetailPage() {
     },
   });
 
+  const createNoteMutation = useMutation({
+    mutationFn: () => api.createNote({ space_id: id }),
+    onSuccess: (item) => {
+      invalidate();
+      setAdding(false);
+      setDetail(item);
+    },
+  });
+
   // Notes auto-save from the detail modal — fire-and-forget (notes aren't shown
   // on the grid, so no need to refetch on every keystroke). Freshness is
   // restored by the invalidate() when the modal closes.
   const notesMutation = useMutation({
     mutationFn: ({ id, notes }: { id: string; notes: string }) =>
       api.updateItem(id, { notes }),
+  });
+
+  // Note-card heading/description auto-save the same way as notes.
+  const noteFieldsMutation = useMutation({
+    mutationFn: ({ id, caption, description }: { id: string; caption: string; description: string }) =>
+      api.updateItem(id, { caption, description }),
+  });
+
+  const uploadImagesMutation = useMutation({
+    mutationFn: ({ id, files }: { id: string; files: File[] }) => api.uploadItemImages(id, files),
+    onSuccess: (images) => {
+      setDetail((prev) => (prev ? { ...prev, images } : prev));
+    },
+  });
+
+  const deleteImageMutation = useMutation({
+    mutationFn: ({ id, imageId }: { id: string; imageId: string }) => api.deleteItemImage(id, imageId),
+    onSuccess: (_data, { imageId }) => {
+      setDetail((prev) => (prev ? { ...prev, images: (prev.images ?? []).filter((img) => img.id !== imageId) } : prev));
+    },
   });
 
   const createFolderMutation = useMutation({
@@ -242,21 +288,81 @@ export function SpaceDetailPage() {
     deleteFolderMutation.mutate(deletingFolder.id);
   }
 
-  const shown = showArchived ? archived : active;
+  const shown = useMemo(() => {
+    const list = showArchived ? archived : active;
+    const sorted = [...list];
+    switch (sort) {
+      case "recently_saved":
+        sorted.sort((a, b) => new Date(b.saved_at).getTime() - new Date(a.saved_at).getTime());
+        break;
+      case "caption":
+        sorted.sort((a, b) => (a.caption ?? "").localeCompare(b.caption ?? ""));
+        break;
+      case "custom":
+        sorted.sort((a, b) => {
+          const ao = a.sort_order ?? Number.POSITIVE_INFINITY;
+          const bo = b.sort_order ?? Number.POSITIVE_INFINITY;
+          if (ao !== bo) return ao - bo;
+          return new Date(a.saved_at).getTime() - new Date(b.saved_at).getTime();
+        });
+        break;
+      case "last_updated":
+      default:
+        sorted.sort(
+          (a, b) => new Date(b.updated_at ?? b.saved_at).getTime() - new Date(a.updated_at ?? a.saved_at).getTime(),
+        );
+        break;
+    }
+    return sorted;
+  }, [showArchived, archived, active, sort]);
+
+  const isCustomSort = sort === "custom" && !groupedByFolder;
+  const { order, draggingId, getDragProps } = useDragReorder({
+    ids: useMemo(() => shown.map((i) => i.id), [shown]),
+    enabled: isCustomSort,
+    onReorder: (ids) => reorderMutation.mutate(ids),
+  });
+  const shownById = useMemo(() => new Map(shown.map((i) => [i.id, i])), [shown]);
+  const orderedShown = isCustomSort
+    ? order.map((id) => shownById.get(id)).filter((i): i is Item => i !== undefined)
+    : shown;
+
+  // Group-by-folder view: every shown item appears under its own folder's
+  // heading (creation order, matching FolderRail), with an "No folder"
+  // bucket last for items that aren't filed into one.
+  const folderGroups = useMemo(() => {
+    if (!groupedByFolder) return [];
+    const byFolder = new Map<string, Item[]>();
+    for (const item of shown) {
+      const key = item.folder_id ?? "__none__";
+      const arr = byFolder.get(key) ?? [];
+      arr.push(item);
+      byFolder.set(key, arr);
+    }
+    const named: [string, Item[]][] = (folders ?? [])
+      .filter((f) => byFolder.has(f.id))
+      .map((f) => [f.name, byFolder.get(f.id)!]);
+    const none = byFolder.get("__none__");
+    const noneGroup: [string, Item[]][] = none && none.length ? [["No folder", none]] : [];
+    return [...named, ...noneGroup];
+  }, [groupedByFolder, shown, folders]);
+
+  const backTo = parentSpace ? `/spaces/${parentSpace.id}` : "/spaces";
 
   return (
     <div className="space-detail-page">
-      <Link to="/spaces" className="space-detail-back">
-        <ArrowLeft size={16} /> Spaces
-      </Link>
-      {parentSpace && (
-        <Link to={`/spaces/${parentSpace.id}`} className="space-detail-back">
-          <ArrowLeft size={16} /> {parentSpace.name}
-        </Link>
-      )}
-
       <header className="space-detail-header">
-        <h1>{space?.name ?? "Space"}</h1>
+        <h1
+          className="space-detail-title-link"
+          role="button"
+          tabIndex={0}
+          onClick={() => navigate(backTo, parentSpace ? { direction: "back" } : undefined)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") navigate(backTo, parentSpace ? { direction: "back" } : undefined);
+          }}
+        >
+          {space?.name ?? "Space"}
+        </h1>
         {space?.description && <p className="space-detail-description">{space.description}</p>}
         <div className="space-detail-meta">
           {items && (
@@ -273,21 +379,43 @@ export function SpaceDetailPage() {
               {showArchived ? "Hide archived" : `Show archived (${archived.length})`}
             </button>
           )}
-          <button
-            type="button"
-            className="btn-primary btn-sm space-detail-add"
-            onClick={() => setAdding(true)}
-          >
-            <Plus size={16} /> Add URL
-          </button>
+          <div className="space-detail-actions">
+            {shown.length > 0 && (
+              <SortDropdown value={sort} options={ITEM_SORT_OPTIONS} onChange={setSort} />
+            )}
+            {(folders ?? []).length > 0 && (
+              <button
+                type="button"
+                className={`space-detail-group-toggle${groupedByFolder ? " is-active" : ""}`}
+                onClick={() => setGroupedByFolder((g) => !g)}
+                title="Group by folder"
+              >
+                <Layers size={16} /> Group by folder
+              </button>
+            )}
+            {!space?.parent_space_id && (
+              <button
+                type="button"
+                className="btn-secondary btn-sm"
+                onClick={() => setCreatingSubSpace(true)}
+              >
+                <Plus size={16} /> New sub-space
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn-primary btn-sm"
+              onClick={() => setAdding(true)}
+            >
+              <Plus size={16} /> Add
+            </button>
+          </div>
         </div>
       </header>
 
       {!space?.parent_space_id && (
-        <SubSpaceRail
+        <SubSpaceGrid
           subSpaces={subSpaces}
-          onSelect={(subId) => navigate(`/spaces/${subId}`)}
-          onCreate={() => setCreatingSubSpace(true)}
           onRename={setEditingSubSpace}
           onDelete={setDeletingSubSpace}
         />
@@ -306,28 +434,53 @@ export function SpaceDetailPage() {
       {isLoading && <p className="space-detail-status">Loading…</p>}
       {isError && <p className="space-detail-status">Couldn't load items. Is the backend running?</p>}
 
-      {!isLoading && !isError && shown.length === 0 && (
-        <EmptyItems
-          icon={<Layers size={28} />}
-          heading={showArchived ? "No archived items" : "No items yet"}
-          text={
-            showArchived
-              ? "Items you archive from this space will show up here."
-              : "Save a link from the home page and assign it to this space."
-          }
-        />
-      )}
+      {!isLoading &&
+        !isError &&
+        shown.length === 0 &&
+        (showArchived || (subSpaces.length === 0 && (folders ?? []).length === 0)) && (
+          <EmptyItems
+            icon={<Layers size={28} />}
+            heading={showArchived ? "No archived items" : "No items yet"}
+            text={
+              showArchived
+                ? "Items you archive from this space will show up here."
+                : "Save a link from the home page and assign it to this space."
+            }
+          />
+        )}
 
-      {!isLoading && !isError && shown.length > 0 && (
+      {!isLoading && !isError && shown.length > 0 && !groupedByFolder && (
         <ItemGrid
-          items={shown}
+          items={orderedShown}
           onOpen={setDetail}
           onEdit={setEditing}
           onMove={setMoving}
           onMoveToFolder={setMovingToFolder}
           onArchive={handleArchive}
           onDelete={setDeleting}
+          dragEnabled={isCustomSort}
+          getDragProps={getDragProps}
+          draggingId={draggingId}
         />
+      )}
+
+      {!isLoading && !isError && shown.length > 0 && groupedByFolder && (
+        <div className="space-detail-groups">
+          {folderGroups.map(([label, groupItems]) => (
+            <section key={label} className="space-detail-group">
+              <h2 className="space-detail-group-heading">{label}</h2>
+              <ItemGrid
+                items={groupItems}
+                onOpen={setDetail}
+                onEdit={setEditing}
+                onMove={setMoving}
+                onMoveToFolder={setMovingToFolder}
+                onArchive={handleArchive}
+                onDelete={setDeleting}
+              />
+            </section>
+          ))}
+        </div>
       )}
 
       {detail && (
@@ -338,6 +491,10 @@ export function SpaceDetailPage() {
             invalidate();
           }}
           onSaveNotes={(notes) => notesMutation.mutate({ id: detail.id, notes })}
+          onSaveNoteFields={(data) => noteFieldsMutation.mutate({ id: detail.id, ...data })}
+          onUploadImages={(files) => uploadImagesMutation.mutate({ id: detail.id, files })}
+          onDeleteImage={(imageId) => deleteImageMutation.mutate({ id: detail.id, imageId })}
+          uploadingImages={uploadImagesMutation.isPending}
         />
       )}
 
@@ -372,15 +529,19 @@ export function SpaceDetailPage() {
       )}
 
       {adding && (
-        <AddUrlModal
+        <AddModal
           spaceName={space?.name ?? "this space"}
-          submitting={addMutation.isPending}
-          error={addMutation.isError}
+          submittingUrl={addMutation.isPending}
+          submittingNote={createNoteMutation.isPending}
+          errorUrl={addMutation.isError}
+          errorNote={createNoteMutation.isError}
           onClose={() => {
             setAdding(false);
             addMutation.reset();
+            createNoteMutation.reset();
           }}
-          onSubmit={(url) => addMutation.mutate(url)}
+          onSubmitUrl={(url) => addMutation.mutate(url)}
+          onSubmitNote={() => createNoteMutation.mutate()}
         />
       )}
 
@@ -442,6 +603,7 @@ export function SpaceDetailPage() {
             updateMutation.reset();
           }}
           onSubmit={(data) => updateMutation.mutate({ id: editing.id, data })}
+          onThumbnailUploaded={invalidate}
         />
       )}
 

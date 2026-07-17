@@ -4,21 +4,6 @@
   padding: 32px 32px 64px;
 }
 
-.space-detail-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--nc-muted);
-  text-decoration: none;
-  font-size: 13px;
-  margin-bottom: 20px;
-  transition: color var(--nc-transition-fast);
-}
-
-.space-detail-back:hover {
-  color: var(--nc-text-secondary);
-}
-
 .space-detail-header {
   margin-bottom: 28px;
 }
@@ -28,6 +13,20 @@
   font-size: 36px;
   font-weight: 700;
   color: var(--nc-text);
+}
+
+/* The title itself is the "back" affordance — click the current space's name
+   to go up one level (its parent, or the Spaces list if top-level). */
+.space-detail-title-link {
+  cursor: pointer;
+  width: fit-content;
+  transition: color var(--nc-transition-fast);
+}
+
+.space-detail-title-link:hover,
+.space-detail-title-link:focus-visible {
+  color: var(--nc-text-secondary);
+  outline: none;
 }
 
 .space-detail-description {
@@ -44,8 +43,15 @@
   gap: 14px;
 }
 
-.space-detail-add {
+.space-detail-actions {
   margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.space-detail-actions .btn-primary,
+.space-detail-actions .btn-secondary {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -76,6 +82,49 @@
 .space-detail-toggle:hover,
 .space-detail-toggle.is-active {
   color: var(--nc-text);
+}
+
+.space-detail-group-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: var(--nc-radius-md);
+  border: 1px solid var(--nc-glass-border);
+  background: var(--nc-surface);
+  color: var(--nc-text-secondary);
+  font-size: 13px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--nc-transition-fast), color var(--nc-transition-fast);
+}
+
+.space-detail-group-toggle:hover {
+  color: var(--nc-text);
+}
+
+.space-detail-group-toggle.is-active {
+  background: var(--nc-hover);
+  color: var(--nc-text);
+}
+
+.space-detail-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.space-detail-group-heading {
+  margin: 0 0 14px;
+  font-family: var(--nc-font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--nc-text-secondary);
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--nc-glass-border);
 }
 
 .space-detail-status {

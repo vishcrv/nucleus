@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { api } from "../../../lib/api";
+import { buildSpaceMoveTargets } from "../../../lib/moveTargets";
 import type { Item } from "../../../types";
 import { ThumbImage } from "../../items/components/ThumbImage";
 import { ResolveSpaceControls, type ResolveAction } from "../../items/components/ResolveSpaceControls";
@@ -61,7 +62,7 @@ export function ResolveSpaceModal({ item, onClose }: ResolveSpaceModalProps) {
 
         <ResolveSpaceControls
           suggestedSpace={item.suggested_space}
-          spaces={spaces ?? []}
+          spaces={buildSpaceMoveTargets(spaces)}
           disabled={resolve.isPending}
           onResolve={(body) => resolve.mutate(body)}
           showDecline={false}
