@@ -4,6 +4,8 @@ CREATE TABLE IF NOT EXISTS spaces (
   emoji            TEXT,
   description      TEXT,
   parent_space_id  TEXT REFERENCES spaces(id) ON DELETE CASCADE,
+  color            TEXT,
+  sort_order       INTEGER,
   created_at       TEXT NOT NULL,
   updated_at       TEXT NOT NULL
 );
@@ -26,7 +28,8 @@ CREATE INDEX IF NOT EXISTS idx_folders_space_id ON folders(space_id);
 
 CREATE TABLE IF NOT EXISTS items (
   id              TEXT PRIMARY KEY,
-  url             TEXT NOT NULL UNIQUE,
+  url             TEXT UNIQUE,
+  type            TEXT NOT NULL DEFAULT 'url',
   platform        TEXT NOT NULL,
   media_type      TEXT NOT NULL,
   caption         TEXT,
@@ -38,12 +41,24 @@ CREATE TABLE IF NOT EXISTS items (
   thumbnail       TEXT,
   suggested_space TEXT,
   status          TEXT NOT NULL DEFAULT 'saved',
-  saved_at        TEXT NOT NULL
+  sort_order      INTEGER,
+  saved_at        TEXT NOT NULL,
+  updated_at      TEXT
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_items_url ON items(url);
 CREATE INDEX IF NOT EXISTS idx_items_space_id ON items(space_id);
 CREATE INDEX IF NOT EXISTS idx_items_status ON items(status);
+
+CREATE TABLE IF NOT EXISTS item_images (
+  id          TEXT PRIMARY KEY,
+  item_id     TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+  path        TEXT NOT NULL,
+  sort_order  INTEGER NOT NULL,
+  created_at  TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_item_images_item_id ON item_images(item_id);
 
 CREATE TABLE IF NOT EXISTS settings (
   key   TEXT PRIMARY KEY,
@@ -56,6 +71,8 @@ CREATE TABLE IF NOT EXISTS skills (
   description TEXT,
   content     TEXT NOT NULL,
   tags        TEXT NOT NULL DEFAULT '[]',
+  author      TEXT,
+  notes       TEXT,
   created_at  TEXT NOT NULL
 );
 

@@ -8,6 +8,8 @@ export interface Space {
   description?: string | null;
   updated_at?: string;
   parent_space_id?: string | null;
+  color?: string | null;
+  sort_order?: number | null;
 }
 
 export interface Folder {
@@ -25,12 +27,15 @@ export interface Skill {
   description: string | null;
   content: string;
   tags: string[];
+  author: string | null;
+  notes: string | null;
   created_at: string;
 }
 
 export interface Item {
   id: string;
-  url: string;
+  url: string | null;
+  type: "url" | "note";
   platform: string;
   media_type: string;
   caption: string | null;
@@ -42,5 +47,16 @@ export interface Item {
   thumbnail: string | null;
   suggested_space: string | null;
   status: "saved" | "pending_space" | "archived";
+  sort_order: number | null;
   saved_at: string;
+  updated_at: string | null;
+  images?: ItemImage[];
+}
+
+export interface ItemImage {
+  id: string;
+  item_id: string;
+  path: string;
+  sort_order: number;
+  created_at: string;
 }

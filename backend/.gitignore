@@ -6,3 +6,5 @@ avast-root.pem
 *.db-journal
 *.db-wal
 *.db-shm
+*.db.bak
+*.tsbuildinfo
