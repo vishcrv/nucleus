@@ -15,6 +15,12 @@ export function useDragReorder({ ids, enabled, onReorder }: UseDragReorderOption
   const [order, setOrder] = useState<string[]>(ids);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const dragIdRef = useRef<string | null>(null);
+  // Native dragover fires continuously (many times a second) while the
+  // pointer sits over the same target, not just once on entry — without
+  // this guard every one of those events re-runs the swap, and since a
+  // swap moves the target out from under the pointer, the very next event
+  // swaps it right back, producing rapid left/right flicker in a grid.
+  const lastOverIdRef = useRef<string | null>(null);
   const nodesRef = useRef(new Map<string, HTMLElement>());
   const prevRectsRef = useRef(new Map<string, DOMRect>());
 
@@ -27,7 +33,7 @@ export function useDragReorder({ ids, enabled, onReorder }: UseDragReorderOption
       const prevSet = new Set(prev);
       const added = ids.filter((id) => !prevSet.has(id));
       const next = [...kept, ...added];
-      const unchanged = next.length === ids.length && next.every((id, i) => id === ids[i]);
+      const unchanged = next.length === prev.length && next.every((id, i) => id === prev[i]);
       return unchanged ? prev : next;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -44,7 +50,7 @@ export function useDragReorder({ ids, enabled, onReorder }: UseDragReorderOption
         node.style.transition = "none";
         node.style.transform = `translate(${dx}px, ${dy}px)`;
         node.getBoundingClientRect();
-        node.style.transition = "transform 220ms ease";
+        node.style.transition = "transform 420ms cubic-bezier(0.22, 1, 0.36, 1)";
         node.style.transform = "";
       }
     }
@@ -64,12 +70,28 @@ export function useDragReorder({ ids, enabled, onReorder }: UseDragReorderOption
       draggable: true,
       onDragStart: () => {
         dragIdRef.current = id;
+        lastOverIdRef.current = id;
         setDraggingId(id);
+        // The browser snapshots the drag ghost synchronously at dragstart,
+        // before this task queue turn — hiding the source a tick later
+        // leaves that ghost following the cursor while the source's own
+        // grid cell shows as an empty gap (not display:none, so the cell
+        // stays reserved instead of collapsing).
+        const node = nodesRef.current.get(id);
+        if (node) {
+          setTimeout(() => {
+            node.style.visibility = "hidden";
+          }, 0);
+        }
       },
       onDragOver: (e: React.DragEvent) => {
         const draggedId = dragIdRef.current;
         if (!draggedId || draggedId === id) return;
         e.preventDefault();
+        // Already swapped for this target — later events while still
+        // hovering it are just dragover noise, not a new crossing.
+        if (lastOverIdRef.current === id) return;
+        lastOverIdRef.current = id;
         setOrder((prev) => {
           const from = prev.indexOf(draggedId);
           const to = prev.indexOf(id);
@@ -81,9 +103,18 @@ export function useDragReorder({ ids, enabled, onReorder }: UseDragReorderOption
           return next;
         });
       },
+      // Un-stick the "already swapped here" guard once the pointer actually
+      // leaves this card, so swapping straight back onto it (e.g. moving
+      // one cell forward then immediately back) isn't silently ignored.
+      onDragLeave: () => {
+        if (lastOverIdRef.current === id) lastOverIdRef.current = null;
+      },
       onDrop: (e: React.DragEvent) => e.preventDefault(),
       onDragEnd: () => {
+        const node = nodesRef.current.get(id);
+        if (node) node.style.visibility = "";
         dragIdRef.current = null;
+        lastOverIdRef.current = null;
         setDraggingId(null);
         onReorder(order);
       },

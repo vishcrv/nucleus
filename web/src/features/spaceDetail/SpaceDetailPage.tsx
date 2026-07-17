@@ -67,11 +67,33 @@ export function SpaceDetailPage() {
   });
 
   const space = spaces?.find((s) => s.id === id);
-  const parentSpace = space?.parent_space_id ? spaces?.find((s) => s.id === space.parent_space_id) : null;
-  const subSpaces = useMemo(
-    () => (spaces ?? []).filter((s) => s.parent_space_id === id),
-    [spaces, id],
-  );
+  const subSpaces = useMemo(() => {
+    const list = (spaces ?? []).filter((s) => s.parent_space_id === id);
+    return [...list].sort((a, b) => {
+      const ao = a.sort_order ?? Number.POSITIVE_INFINITY;
+      const bo = b.sort_order ?? Number.POSITIVE_INFINITY;
+      if (ao !== bo) return ao - bo;
+      return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+    });
+  }, [spaces, id]);
+
+  const reorderSubSpacesMutation = useMutation({
+    mutationFn: (ids: string[]) => api.reorderSpaces(ids),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["spaces"] }),
+  });
+  const {
+    order: subSpaceOrder,
+    draggingId: draggingSubSpaceId,
+    getDragProps: getSubSpaceDragProps,
+  } = useDragReorder({
+    ids: useMemo(() => subSpaces.map((s) => s.id), [subSpaces]),
+    enabled: true,
+    onReorder: (ids) => reorderSubSpacesMutation.mutate(ids),
+  });
+  const subSpaceById = useMemo(() => new Map(subSpaces.map((s) => [s.id, s])), [subSpaces]);
+  const orderedSubSpaces = subSpaceOrder
+    .map((sid) => subSpaceById.get(sid))
+    .filter((s): s is Space => s !== undefined);
 
   const moveTargets = useMemo(() => buildSpaceMoveTargets(spaces), [spaces]);
 
@@ -347,8 +369,6 @@ export function SpaceDetailPage() {
     return [...named, ...noneGroup];
   }, [groupedByFolder, shown, folders]);
 
-  const backTo = parentSpace ? `/spaces/${parentSpace.id}` : "/spaces";
-
   return (
     <div className="space-detail-page">
       <header className="space-detail-header">
@@ -356,9 +376,9 @@ export function SpaceDetailPage() {
           className="space-detail-title-link"
           role="button"
           tabIndex={0}
-          onClick={() => navigate(backTo, parentSpace ? { direction: "back" } : undefined)}
+          onClick={() => navigate("/")}
           onKeyDown={(e) => {
-            if (e.key === "Enter") navigate(backTo, parentSpace ? { direction: "back" } : undefined);
+            if (e.key === "Enter") navigate("/");
           }}
         >
           {space?.name ?? "Space"}
@@ -415,9 +435,11 @@ export function SpaceDetailPage() {
 
       {!space?.parent_space_id && (
         <SubSpaceGrid
-          subSpaces={subSpaces}
+          subSpaces={orderedSubSpaces}
           onRename={setEditingSubSpace}
           onDelete={setDeletingSubSpace}
+          getDragProps={getSubSpaceDragProps}
+          draggingId={draggingSubSpaceId}
         />
       )}
 

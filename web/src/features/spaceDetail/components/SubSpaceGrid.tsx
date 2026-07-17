@@ -1,3 +1,4 @@
+import type { HTMLAttributes } from "react";
 import type { Space } from "../../../types";
 import { SubSpaceCard } from "./SubSpaceCard";
 import "./SubSpaceGrid.css";
@@ -6,9 +7,11 @@ interface SubSpaceGridProps {
   subSpaces: Space[];
   onRename: (subSpace: Space) => void;
   onDelete: (subSpace: Space) => void;
+  getDragProps: (id: string) => HTMLAttributes<HTMLDivElement>;
+  draggingId: string | null;
 }
 
-export function SubSpaceGrid({ subSpaces, onRename, onDelete }: SubSpaceGridProps) {
+export function SubSpaceGrid({ subSpaces, onRename, onDelete, getDragProps, draggingId }: SubSpaceGridProps) {
   if (subSpaces.length === 0) return null;
 
   return (
@@ -16,12 +19,13 @@ export function SubSpaceGrid({ subSpaces, onRename, onDelete }: SubSpaceGridProp
       <h2 className="sub-space-section-title">Sub-spaces</h2>
       <div className="sub-space-grid">
         {subSpaces.map((sub) => (
-          <SubSpaceCard
+          <div
             key={sub.id}
-            subSpace={sub}
-            onRename={() => onRename(sub)}
-            onDelete={() => onDelete(sub)}
-          />
+            className={`sortable-item${draggingId === sub.id ? " is-dragging" : ""}`}
+            {...getDragProps(sub.id)}
+          >
+            <SubSpaceCard subSpace={sub} onRename={() => onRename(sub)} onDelete={() => onDelete(sub)} />
+          </div>
         ))}
       </div>
     </div>
