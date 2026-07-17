@@ -124,6 +124,18 @@ export const api = {
     notes?: string;
   }) => request<Skill>("/api/skills", { method: "POST", body: JSON.stringify(data) }),
 
+  updateSkill: (
+    id: string,
+    data: {
+      name?: string;
+      description?: string;
+      content?: string;
+      tags?: string[];
+      author?: string;
+      notes?: string;
+    },
+  ) => request<Skill>(`/api/skills/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
+
   deleteSkill: (id: string) => request<void>(`/api/skills/${id}`, { method: "DELETE" }),
 
   getAutoMode: () => request<{ value: boolean }>("/api/settings/auto_mode"),
@@ -133,4 +145,32 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify({ value }),
     }),
+
+  getSetting: <T>(key: string) => request<{ value: T | null }>(`/api/settings/${key}`),
+
+  setSetting: <T>(key: string, value: T) =>
+    request<{ value: T }>(`/api/settings/${key}`, { method: "PATCH", body: JSON.stringify({ value }) }),
+
+  getStats: () =>
+    request<{
+      urls: number;
+      notes: number;
+      spaces: number;
+      sub_spaces: number;
+      folders: number;
+      archived: number;
+    }>("/api/settings/stats"),
+
+  uploadWallpaper: async (file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    const res = await fetch(`${BASE_URL}/api/settings/wallpaper`, { method: "POST", body: form });
+    if (!res.ok) {
+      throw new Error(`POST /api/settings/wallpaper failed: ${res.status}`);
+    }
+    return res.json() as Promise<{ value: string }>;
+  },
+
+  resetWallpaper: () =>
+    request<{ value: null }>("/api/settings/wallpaper", { method: "DELETE" }),
 };
