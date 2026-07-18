@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { X, Upload } from "lucide-react";
 import type { Item, Space } from "../../../types";
 import { api } from "../../../lib/api";
+import { useEscapeKey } from "../../../lib/useEscapeKey";
 import { ThumbImage } from "./ThumbImage";
 
 interface EditItemModalProps {
@@ -47,13 +48,7 @@ export function EditItemModal({
     }
   }
 
-  useEffect(() => {
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-    }
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [onClose]);
+  useEscapeKey(onClose);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();

@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { X } from "lucide-react";
 import type { Space } from "../../../types";
+import { useEscapeKey } from "../../../lib/useEscapeKey";
 import {
   formatSubSpaceColor,
   parseSubSpaceColor,
@@ -41,13 +42,7 @@ export function CreateSpaceModal({
   // (parentSpace passed) or editing an existing one (space.parent_space_id set).
   const isSubSpaceContext = !!parentSpace || !!space?.parent_space_id;
 
-  useEffect(() => {
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-    }
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [onClose]);
+  useEscapeKey(onClose);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();

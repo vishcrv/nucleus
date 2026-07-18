@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Layers, Search } from "lucide-react";
 import { api } from "../../lib/api";
 import type { Space } from "../../types";
 import { SortDropdown } from "../../components/SortDropdown";
 import { useDragReorder } from "../../lib/useDragReorder";
-import { SpacesSearchBar } from "./components/SpacesSearchBar";
 import { SpaceGrid } from "./components/SpaceGrid";
-import { EmptyState } from "./components/EmptyState";
+import { EmptyItems } from "../items/components/EmptyItems";
 import { CreateSpaceModal } from "./components/CreateSpaceModal";
 import { SORT_OPTIONS, type SpaceSortOption } from "./types";
 import "./SpacesPage.css";
@@ -150,7 +150,15 @@ export function SpacesPage() {
       <header className="spaces-header">
         <h1 className="spaces-title">Spaces</h1>
         <div className="spaces-toolbar">
-          <SpacesSearchBar value={search} onChange={setSearch} />
+          <div className="spaces-search">
+            <Search size={15} className="spaces-search-icon" />
+            <input
+              type="text"
+              placeholder="Search spaces..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
           <SortDropdown value={sort} options={SORT_OPTIONS} onChange={setSort} />
           <button type="button" className="btn-primary btn-sm" onClick={() => setModalTarget("new")}>
             New Space
@@ -162,7 +170,16 @@ export function SpacesPage() {
       {isError && <p className="spaces-status">Couldn't load spaces. Is the backend running?</p>}
 
       {!isLoading && !isError && visibleSpaces.length === 0 && (
-        <EmptyState onCreate={() => setModalTarget("new")} />
+        <EmptyItems
+          icon={<Layers size={28} />}
+          heading="No spaces yet"
+          text="Create your first space to start organizing your work."
+          action={
+            <button type="button" className="btn-primary" onClick={() => setModalTarget("new")}>
+              Create Space
+            </button>
+          }
+        />
       )}
 
       {!isLoading && !isError && visibleSpaces.length > 0 && (

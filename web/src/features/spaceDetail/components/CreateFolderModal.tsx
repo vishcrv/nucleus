@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { X } from "lucide-react";
 import type { Folder } from "../../../types";
+import { useEscapeKey } from "../../../lib/useEscapeKey";
 
 interface CreateFolderModalProps {
   folder: Folder | null;
@@ -15,13 +16,7 @@ export function CreateFolderModal({ folder, submitting, error, onClose, onSubmit
   const [description, setDescription] = useState(folder?.description ?? "");
   const isEdit = !!folder;
 
-  useEffect(() => {
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-    }
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [onClose]);
+  useEscapeKey(onClose);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();

@@ -4,6 +4,7 @@ import { Search, X } from "lucide-react";
 import { api } from "../lib/api";
 import { ThumbImage } from "../features/items/components/ThumbImage";
 import { useTransitionNavigate } from "../lib/routeTransition";
+import { useEscapeKey } from "../lib/useEscapeKey";
 import "./CommandPalette.css";
 
 interface CommandPaletteProps {
@@ -20,13 +21,7 @@ export function CommandPalette({ onClose }: CommandPaletteProps) {
     return () => clearTimeout(timer);
   }, [input]);
 
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-    }
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useEscapeKey(onClose);
 
   const { data: results, isFetching } = useQuery({
     queryKey: ["items", "search", query],

@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEscapeKey } from "../lib/useEscapeKey";
 
 interface ConfirmDialogProps {
   title: string;
@@ -17,13 +17,7 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onCancel();
-    }
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onCancel]);
+  useEscapeKey(onCancel);
 
   return (
     <div className="modal-backdrop" onClick={onCancel}>

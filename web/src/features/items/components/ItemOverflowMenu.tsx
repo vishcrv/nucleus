@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { MoreVertical, Pencil, FolderInput, FolderTree, Archive, ArchiveRestore, Trash2 } from "lucide-react";
+import { useClickOutside } from "../../../lib/useClickOutside";
 import "./ItemOverflowMenu.css";
 
 interface ItemOverflowMenuProps {
@@ -22,16 +23,7 @@ export function ItemOverflowMenu({
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    function handleClickOutside(e: MouseEvent) {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [open]);
+  useClickOutside(rootRef, () => setOpen(false), open);
 
   function run(action: () => void) {
     return (e: React.MouseEvent) => {

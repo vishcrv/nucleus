@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { X, User, BarChart3, Image as ImageIcon, Check, Upload } from "lucide-react";
 import { api, BASE_URL } from "../lib/api";
+import { useEscapeKey } from "../lib/useEscapeKey";
 import "./SettingsModal.css";
 
 interface SettingsModalProps {
@@ -18,13 +19,7 @@ const DEFAULT_DIM = 0.72;
 export function SettingsModal({ onClose }: SettingsModalProps) {
   const [tab, setTab] = useState<"about" | "analytics" | "preferences">("about");
 
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-    }
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useEscapeKey(onClose);
 
   return (
     <div className="modal-backdrop" onClick={onClose}>

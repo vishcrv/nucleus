@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { X, Loader2, Link as LinkIcon, StickyNote } from "lucide-react";
+import { useEscapeKey } from "../../../lib/useEscapeKey";
 
 interface AddModalProps {
   spaceName: string;
@@ -25,13 +26,7 @@ export function AddModal({
   const [mode, setMode] = useState<"url" | "note">("url");
   const [url, setUrl] = useState("");
 
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-    }
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useEscapeKey(onClose);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();

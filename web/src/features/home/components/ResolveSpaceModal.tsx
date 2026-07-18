@@ -1,8 +1,8 @@
-import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { api } from "../../../lib/api";
 import { buildSpaceMoveTargets } from "../../../lib/moveTargets";
+import { useEscapeKey } from "../../../lib/useEscapeKey";
 import type { Item } from "../../../types";
 import { ThumbImage } from "../../items/components/ThumbImage";
 import { ResolveSpaceControls, type ResolveAction } from "../../items/components/ResolveSpaceControls";
@@ -26,13 +26,7 @@ export function ResolveSpaceModal({ item, onClose }: ResolveSpaceModalProps) {
     },
   });
 
-  useEffect(() => {
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-    }
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [onClose]);
+  useEscapeKey(onClose);
 
   return (
     <div className="modal-backdrop" onClick={onClose}>

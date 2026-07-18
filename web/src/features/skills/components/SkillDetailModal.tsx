@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { X, Download, BookOpen, Code, Pencil, Trash2 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { Skill } from "../../../types";
 import { stripFrontmatter } from "../lib/parseFrontmatter";
+import { useEscapeKey } from "../../../lib/useEscapeKey";
 import "./SkillDetailModal.css";
 
 interface SkillDetailModalProps {
@@ -20,13 +21,7 @@ export function SkillDetailModal({ skill, onClose, onEdit, onDelete }: SkillDeta
   // exact file content.
   const readerContent = useMemo(() => stripFrontmatter(skill.content), [skill.content]);
 
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-    }
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useEscapeKey(onClose);
 
   function download() {
     const slug =

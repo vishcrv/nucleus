@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
+import { useClickOutside } from "../lib/useClickOutside";
 import "./SortDropdown.css";
 
 interface SortOption<T extends string> {
@@ -17,16 +18,7 @@ export function SortDropdown<T extends string>({ value, options, onChange }: Sor
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    function handleClickOutside(e: MouseEvent) {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [open]);
+  useClickOutside(rootRef, () => setOpen(false), open);
 
   const current = options.find((o) => o.value === value) ?? options[0];
 

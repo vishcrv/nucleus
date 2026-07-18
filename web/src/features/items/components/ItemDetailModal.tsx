@@ -7,6 +7,7 @@ import { PlatformBadge } from "./PlatformBadge";
 import { ThumbImage } from "./ThumbImage";
 import { formatRelativeTime } from "../../../lib/relativeTime";
 import { getYoutubeEmbedUrl } from "../../../lib/youtube";
+import { useEscapeKey } from "../../../lib/useEscapeKey";
 import "./ItemDetailModal.css";
 
 interface ItemDetailModalProps {
@@ -43,13 +44,7 @@ export function ItemDetailModal({
   const saveRef = useRef(onSaveNotes);
   saveRef.current = onSaveNotes;
 
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-    }
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useEscapeKey(onClose);
 
   // Debounced auto-save while typing.
   useEffect(() => {

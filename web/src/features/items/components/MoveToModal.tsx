@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { X, Search, Check } from "lucide-react";
+import { useEscapeKey } from "../../../lib/useEscapeKey";
 import "./MoveToModal.css";
 
 interface MoveTarget {
@@ -28,13 +29,7 @@ export function MoveToModal({
 }: MoveToModalProps) {
   const [search, setSearch] = useState("");
 
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-    }
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useEscapeKey(onClose);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
