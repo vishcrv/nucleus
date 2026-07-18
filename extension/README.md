@@ -16,10 +16,16 @@ preview and is auto-sorted into your spaces. Nothing else.
 
 Browse to any `http(s)` page → click the toolbar icon.
 
-The icon shows a brief badge:
-- **✓** (green) — saved
-- **•** (green) — already saved (duplicate)
-- **!** (red) — nothing to save (e.g. a `chrome://` page) or the backend is unreachable
+A glass toast appears in the top-right corner of the page for a few seconds:
+- **Saved** (green) — shows the space it landed in, e.g. "Saved to Reading > Articles"
+- **Needs a space** (amber) — saved, but no space matched; pick one in Nucleus
+- **Save failed** (red) — network error, backend unreachable, or the backend returned an error
+
+The toolbar icon also shows a brief badge (✓ saved, • already saved, ! failed) for a
+quick glance without looking at the page.
+
+On pages where the toast can't be injected (`chrome://` pages, the Web Store, some
+CSP-locked sites), the extension falls back to a native OS notification instead.
 
 ## Notes
 

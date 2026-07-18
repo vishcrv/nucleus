@@ -8,7 +8,7 @@ import { normalizeUrl, urlFallbackText } from "../core/urlUtils.js";
 import { splitFirstSentence } from "../core/splitCaption.js";
 import { cacheImage } from "../core/cacheImage.js";
 import { classifySpace } from "../core/classifySpace.js";
-import { findOrCreateSpaceByName } from "./spaces.js";
+import { findOrCreateSpaceByName, getSpacePath } from "./spaces.js";
 import { getAutoMode } from "./settings.js";
 import type { Folder, Item, Space } from "../types.js";
 
@@ -35,7 +35,7 @@ save.post("/", async (c) => {
 
   const existing = db.prepare("SELECT * FROM items WHERE url = ?").get(url) as Item | undefined;
   if (existing) {
-    return c.json({ ...existing, duplicate: true });
+    return c.json({ ...existing, duplicate: true, space_path: getSpacePath(existing.space_id) });
   }
 
   const detected = detectPlatform(url);
@@ -152,5 +152,5 @@ save.post("/", async (c) => {
     db.prepare("UPDATE spaces SET updated_at = ? WHERE id = ?").run(item.saved_at, item.space_id);
   }
 
-  return c.json(item, 201);
+  return c.json({ ...item, space_path: getSpacePath(item.space_id) }, 201);
 });

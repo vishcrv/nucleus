@@ -28,6 +28,18 @@ function parseColor(value: string | null | undefined): string | null {
   return parts.join(",");
 }
 
+// Human-readable "Parent > Child" path for a space, or null if spaceId is null/unresolved.
+export function getSpacePath(spaceId: string | null): string | null {
+  if (!spaceId) return null;
+  const space = db.prepare("SELECT * FROM spaces WHERE id = ?").get(spaceId) as Space | undefined;
+  if (!space) return null;
+  if (!space.parent_space_id) return space.name;
+  const parent = db.prepare("SELECT name FROM spaces WHERE id = ?").get(space.parent_space_id) as
+    | { name: string }
+    | undefined;
+  return parent ? `${parent.name} > ${space.name}` : space.name;
+}
+
 export function findOrCreateSpaceByName(name: string): Space {
   const existing = db
     .prepare("SELECT * FROM spaces WHERE name = ? AND parent_space_id IS NULL")
