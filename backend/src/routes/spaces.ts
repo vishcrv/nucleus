@@ -69,6 +69,13 @@ spaces.post("/reorder", async (c) => {
   if (!Array.isArray(body.ids) || body.ids.length === 0) {
     throw new ApiError(400, "invalid_ids", "ids must be a non-empty array");
   }
+  const placeholders = body.ids.map(() => "?").join(",");
+  const found = db.prepare(`SELECT id FROM spaces WHERE id IN (${placeholders})`).all(...body.ids) as {
+    id: string;
+  }[];
+  if (found.length !== body.ids.length) {
+    throw new ApiError(400, "invalid_ids", "one or more ids do not exist");
+  }
   const setOrder = db.prepare("UPDATE spaces SET sort_order = ? WHERE id = ?");
   db.transaction(() => {
     body.ids.forEach((id, index) => setOrder.run(index, id));
@@ -185,13 +192,17 @@ spaces.delete("/:id", (c) => {
     const subSpaceIds = (
       db.prepare("SELECT id FROM spaces WHERE parent_space_id = ?").all(spaceId) as { id: string }[]
     ).map((r) => r.id);
-    for (const sid of [spaceId, ...subSpaceIds]) {
+    const allIds = [spaceId, ...subSpaceIds];
+    for (const sid of allIds) {
       db.prepare(
         "UPDATE items SET space_id = NULL, folder_id = NULL, status = 'pending_space' WHERE space_id = ?",
       ).run(sid);
     }
-    // Sub-space rows themselves cascade via the parent_space_id FK.
-    db.prepare("DELETE FROM spaces WHERE id = ?").run(spaceId);
+    // Foreign keys aren't PRAGMA-enabled on this connection, so ON DELETE CASCADE
+    // never fires — clean up folders and sub-space rows explicitly.
+    const idPlaceholders = allIds.map(() => "?").join(",");
+    db.prepare(`DELETE FROM folders WHERE space_id IN (${idPlaceholders})`).run(...allIds);
+    db.prepare(`DELETE FROM spaces WHERE id IN (${idPlaceholders})`).run(...allIds);
   });
   deleteSpace(id);
 

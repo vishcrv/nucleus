@@ -98,13 +98,14 @@ export async function classifySpace(
     },
   ];
 
-  console.log("[classifySpace] request messages:", JSON.stringify(messages, null, 2));
-
-  const response = await getClient().chat.completions.create({
-    model: process.env.MODEL!,
-    response_format: { type: "json_object" },
-    messages,
-  });
+  const response = await getClient().chat.completions.create(
+    {
+      model: process.env.MODEL!,
+      response_format: { type: "json_object" },
+      messages,
+    },
+    { timeout: 15000 },
+  );
 
   const raw = response.choices[0]?.message?.content;
   console.log("[classifySpace] response content:", raw);

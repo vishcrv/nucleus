@@ -8,7 +8,7 @@ import { classifySpace } from "../core/classifySpace.js";
 import { fetchCaption } from "../core/fetchCaption.js";
 import { splitFirstSentence } from "../core/splitCaption.js";
 import { urlFallbackText } from "../core/urlUtils.js";
-import { MEDIA_DIR } from "../core/cacheImage.js";
+import { MEDIA_DIR, assertValidImage, unlinkMedia } from "../core/cacheImage.js";
 import { findOrCreateSpaceByName } from "./spaces.js";
 import type { Folder, Item, ItemImage, Space } from "../types.js";
 
@@ -39,7 +39,10 @@ items.get("/", (c) => {
     params.status = status;
   }
   if (q && q.trim()) {
-    conditions.push("(caption LIKE @q ESCAPE '\\' OR author LIKE @q ESCAPE '\\' OR url LIKE @q ESCAPE '\\')");
+    conditions.push(
+      "(caption LIKE @q ESCAPE '\\' OR author LIKE @q ESCAPE '\\' OR url LIKE @q ESCAPE '\\' " +
+        "OR notes LIKE @q ESCAPE '\\' OR description LIKE @q ESCAPE '\\')",
+    );
     params.q = `%${q.trim().replace(/[%_\\]/g, (m) => `\\${m}`)}%`;
   }
 
@@ -117,6 +120,13 @@ items.post("/reorder", async (c) => {
   const body = await c.req.json<{ ids: string[] }>();
   if (!Array.isArray(body.ids) || body.ids.length === 0) {
     throw new ApiError(400, "invalid_ids", "ids must be a non-empty array");
+  }
+  const placeholders = body.ids.map(() => "?").join(",");
+  const found = db.prepare(`SELECT id FROM items WHERE id IN (${placeholders})`).all(...body.ids) as {
+    id: string;
+  }[];
+  if (found.length !== body.ids.length) {
+    throw new ApiError(400, "invalid_ids", "one or more ids do not exist");
   }
   const setOrder = db.prepare("UPDATE items SET sort_order = ? WHERE id = ?");
   db.transaction(() => {
@@ -222,7 +232,9 @@ items.patch("/:id", async (c) => {
 // render it with object-fit: contain instead of cover.
 items.post("/:id/thumbnail", async (c) => {
   const id = c.req.param("id");
-  const item = db.prepare("SELECT id FROM items WHERE id = ?").get(id);
+  const item = db.prepare("SELECT id, thumbnail FROM items WHERE id = ?").get(id) as
+    | { id: string; thumbnail: string | null }
+    | undefined;
   if (!item) {
     throw new ApiError(404, "not_found", "Item not found");
   }
@@ -233,8 +245,10 @@ items.post("/:id/thumbnail", async (c) => {
     throw new ApiError(400, "invalid_file", "file is required");
   }
 
-  const filename = `${id}-custom.${imageExt(file)}`;
   const buf = Buffer.from(await file.arrayBuffer());
+  assertValidImage(buf);
+  const filename = `${id}-custom.${imageExt(file)}`;
+  unlinkMedia(item.thumbnail);
   writeFileSync(join(MEDIA_DIR, filename), buf);
 
   const thumbnail = `/media/${filename}`;
@@ -265,6 +279,9 @@ items.post("/:id/images", async (c) => {
   const { m: maxOrder } = db
     .prepare("SELECT COALESCE(MAX(sort_order), -1) AS m FROM item_images WHERE item_id = ?")
     .get(id) as { m: number };
+  if (maxOrder + 1 + files.length > 20) {
+    throw new ApiError(400, "too_many_images", "an item can have at most 20 gallery images");
+  }
   const insert = db.prepare(
     "INSERT INTO item_images (id, item_id, path, sort_order, created_at) VALUES (?, ?, ?, ?, ?)",
   );
@@ -274,8 +291,9 @@ items.post("/:id/images", async (c) => {
   for (const file of files) {
     order += 1;
     const imageId = randomUUID();
-    const filename = `${imageId}.${imageExt(file)}`;
     const buf = Buffer.from(await file.arrayBuffer());
+    assertValidImage(buf);
+    const filename = `${imageId}.${imageExt(file)}`;
     writeFileSync(join(MEDIA_DIR, filename), buf);
     insert.run(imageId, id, `/media/${filename}`, order, now);
   }
@@ -290,11 +308,14 @@ items.delete("/:id/images/:imageId", (c) => {
   const id = c.req.param("id");
   const imageId = c.req.param("imageId");
 
-  const existing = db.prepare("SELECT id FROM item_images WHERE id = ? AND item_id = ?").get(imageId, id);
+  const existing = db.prepare("SELECT id, path FROM item_images WHERE id = ? AND item_id = ?").get(imageId, id) as
+    | { id: string; path: string }
+    | undefined;
   if (!existing) {
     throw new ApiError(404, "not_found", "Image not found");
   }
 
+  unlinkMedia(existing.path);
   db.prepare("DELETE FROM item_images WHERE id = ?").run(imageId);
   db.prepare("UPDATE items SET updated_at = ? WHERE id = ?").run(new Date().toISOString(), id);
   return c.body(null, 204);
@@ -446,14 +467,22 @@ items.post("/:id/classify", async (c) => {
 items.delete("/:id", (c) => {
   const id = c.req.param("id");
 
-  const existing = db.prepare("SELECT id FROM items WHERE id = ?").get(id);
+  const existing = db.prepare("SELECT id, thumbnail FROM items WHERE id = ?").get(id) as
+    | { id: string; thumbnail: string | null }
+    | undefined;
   if (!existing) {
     throw new ApiError(404, "not_found", "Item not found");
   }
+
+  const images = db.prepare("SELECT path FROM item_images WHERE item_id = ?").all(id) as { path: string }[];
 
   // Foreign keys aren't PRAGMA-enabled on this connection, so the
   // item_images ON DELETE CASCADE never actually fires — clean up explicitly.
   db.prepare("DELETE FROM item_images WHERE item_id = ?").run(id);
   db.prepare("DELETE FROM items WHERE id = ?").run(id);
+
+  unlinkMedia(existing.thumbnail);
+  for (const img of images) unlinkMedia(img.path);
+
   return c.body(null, 204);
 });

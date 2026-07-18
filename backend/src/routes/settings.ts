@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { Hono } from "hono";
 import { db } from "../db/client.js";
 import { ApiError } from "../lib/errors.js";
-import { MEDIA_DIR } from "../core/cacheImage.js";
+import { MEDIA_DIR, assertValidImage, unlinkMedia } from "../core/cacheImage.js";
 
 export const settings = new Hono();
 
@@ -56,16 +56,19 @@ settings.post("/wallpaper", async (c) => {
     throw new ApiError(400, "invalid_file", "file is required");
   }
 
-  const filename = `wallpaper-${randomUUID()}.${imageExt(file)}`;
   const buf = Buffer.from(await file.arrayBuffer());
+  assertValidImage(buf);
+  const filename = `wallpaper-${randomUUID()}.${imageExt(file)}`;
   writeFileSync(join(MEDIA_DIR, filename), buf);
 
   const value = `/media/${filename}`;
+  unlinkMedia(readSetting("wallpaper") as string | null);
   writeSetting("wallpaper", value);
   return c.json({ value });
 });
 
 settings.delete("/wallpaper", (c) => {
+  unlinkMedia(readSetting("wallpaper") as string | null);
   writeSetting("wallpaper", null);
   return c.json({ value: null });
 });
@@ -79,8 +82,13 @@ settings.get("/:key", (c) => {
   return c.json({ value: value ?? null });
 });
 
+const ALLOWED_SETTING_KEYS = new Set(["auto_mode", "wallpaper"]);
+
 settings.patch("/:key", async (c) => {
   const key = c.req.param("key");
+  if (!ALLOWED_SETTING_KEYS.has(key)) {
+    throw new ApiError(400, "invalid_key", `unknown setting key "${key}"`);
+  }
   const body = await c.req.json<{ value: unknown }>();
   writeSetting(key, body.value);
   return c.json({ value: body.value });

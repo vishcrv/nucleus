@@ -14,6 +14,8 @@ async function runApifyActor(actorPath: string, body: unknown): Promise<unknown[
     throw new Error("APIFY_API_TOKEN is not configured");
   }
 
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
   try {
     const res = await fetch(
       `https://api.apify.com/v2/acts/${actorPath}/run-sync-get-dataset-items?token=${token}`,
@@ -21,6 +23,7 @@ async function runApifyActor(actorPath: string, body: unknown): Promise<unknown[
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
+        signal: controller.signal,
       },
     );
     if (!res.ok) return null;
@@ -29,6 +32,8 @@ async function runApifyActor(actorPath: string, body: unknown): Promise<unknown[
     return Array.isArray(items) && items.length > 0 ? items : null;
   } catch {
     return null;
+  } finally {
+    clearTimeout(timeout);
   }
 }
 
@@ -59,9 +64,12 @@ async function fetchInstagram(url: string): Promise<CaptionResult> {
 async function fetchYouTube(url: string): Promise<CaptionResult> {
   // No scraper needed — YouTube's public oEmbed endpoint returns title,
   // channel and a stable (non-expiring) thumbnail with a plain GET.
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
   try {
     const res = await fetch(
       `https://www.youtube.com/oembed?url=${encodeURIComponent(url)}&format=json`,
+      { signal: controller.signal },
     );
     if (!res.ok) return EMPTY;
     const data = (await res.json()) as {
@@ -77,6 +85,8 @@ async function fetchYouTube(url: string): Promise<CaptionResult> {
     };
   } catch {
     return EMPTY;
+  } finally {
+    clearTimeout(timeout);
   }
 }
 
@@ -94,8 +104,10 @@ async function fetchX(url: string): Promise<CaptionResult> {
   // tweet metadata (text, author, media) as JSON with a plain GET, no auth.
   const path = url.replace(/^https?:\/\/(?:x|twitter)\.com/i, "").split("?")[0];
   for (const host of ["api.fxtwitter.com", "api.vxtwitter.com"]) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
     try {
-      const res = await fetch(`https://${host}${path}`);
+      const res = await fetch(`https://${host}${path}`, { signal: controller.signal });
       if (!res.ok) continue;
       const data = (await res.json()) as { tweet?: FxTweet };
       const tweet = data.tweet;
@@ -113,6 +125,8 @@ async function fetchX(url: string): Promise<CaptionResult> {
       };
     } catch {
       // try next mirror
+    } finally {
+      clearTimeout(timeout);
     }
   }
   return EMPTY;

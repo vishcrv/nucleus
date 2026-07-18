@@ -49,7 +49,9 @@ export const api = {
   deleteFolder: (id: string) => request<void>(`/api/folders/${id}`, { method: "DELETE" }),
 
   getItems: (params?: { space_id?: string; status?: string; q?: string }) => {
-    const query = new URLSearchParams(params).toString();
+    const query = new URLSearchParams(
+      Object.entries(params ?? {}).filter(([, v]) => v != null) as [string, string][],
+    ).toString();
     return request<Item[]>(`/api/items${query ? `?${query}` : ""}`);
   },
 
