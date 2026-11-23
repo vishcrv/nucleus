@@ -23,8 +23,7 @@ Drop a URL in (via the web app or the browser extension) and Nucleus:
 3. Caches Instagram thumbnails locally, since their CDN URLs expire.
 4. Asks an LLM which of your existing spaces (or sub-spaces, or a folder within one)
    the item belongs in. If nothing fits confidently, the item is parked as **pending**
-   for you to file manually, or, with `auto_mode` on, a new top-level space is
-   created automatically.
+   for you to file manually.
 
 Everything runs on localhost. There's no login, no multi-user support, and no cloud
 sync. It's built for one person's bookmarks.
@@ -34,7 +33,7 @@ sync. It's built for one person's bookmarks.
 ```mermaid
 flowchart LR
     ext["Chrome extension\n(Save to Nucleus)"]
-    web["Web app\nReact + Vite, :5173"]
+    web["Web app\nReact + Vite, :48213"]
     api["Backend API\nHono + TypeScript, :3000"]
     db[("SQLite\nnucleus.db")]
     media["backend/media/\ncached thumbnails"]
@@ -78,7 +77,6 @@ flowchart TD
     I -- yes --> J["classifySpace()\nbuildClassifierInput() compacts the caption,\nLLM picks space / sub-space / folder"]
     J --> K{"matched?"}
     K -- yes --> K1["Assign space (+ folder if any)\nstatus = saved"]
-    K -- "no, auto_mode on + suggestion" --> K2["Create new top-level space\nstatus = saved"]
     K -- "no" --> K3["Store suggested_space\nstatus = pending_space"]
     H1 --> L["splitCaption()\nfirst sentence → caption,\nrest → description"]
     K1 --> L
@@ -217,7 +215,7 @@ APIFY_API_TOKEN=apify_api_...
 
 DATABASE_URL=./nucleus.db            # optional, this is the default
 PORT=3000                            # optional, this is the default
-CORS_ORIGIN=http://localhost:5173    # optional, this is the default
+CORS_ORIGIN=http://localhost:48213    # optional, this is the default
 ```
 
 The backend **exits at boot** if `API_KEY`, `MODEL`, `API_URL`, or `APIFY_API_TOKEN` is
@@ -259,7 +257,7 @@ npm run stop
 
 ```
 cd backend && npm run dev     # tsx watch, :3000
-cd web && npm run dev         # vite, :5173
+cd web && npm run dev         # vite, :48213
 ```
 
 **Shortcut scripts** (`scripts/`), for launching everything in the background without
@@ -276,7 +274,7 @@ keeping a terminal window open. Logs go to `dev.log` / `dev-error.log` at the re
 
 The root `Caddyfile` proxies `http://nucleus.local` → the web app and
 `http://api.nucleus.local` → the backend, so you can browse to a real hostname instead
-of `localhost:5173`. It's already wired into `npm run dev` / `npm run dev:unix`.
+of `localhost:48213`. It's already wired into `npm run dev` / `npm run dev:unix`.
 
 To use it:
 
@@ -295,7 +293,7 @@ To use it:
 127.0.0.1  api.nucleus.local
 ```
 
-This step is optional; `localhost:5173` works fine without it. If you skip it, Caddy
+This step is optional; `localhost:48213` works fine without it. If you skip it, Caddy
 will just fail to bind and you can ignore that log line, or drop the `,proxy` command
 from the `dev`/`dev:unix` script if it bothers you.
 

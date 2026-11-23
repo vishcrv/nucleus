@@ -4,6 +4,27 @@
   gap: 8px;
 }
 
+.hue-slider-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.hue-slider-preset {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid var(--nc-glass-border);
+  cursor: pointer;
+  padding: 0;
+  transition: transform var(--nc-transition-fast), border-color var(--nc-transition-fast);
+}
+
+.hue-slider-preset:hover {
+  transform: scale(1.12);
+  border-color: var(--nc-text);
+}
+
 .hue-slider-row {
   display: flex;
   align-items: center;

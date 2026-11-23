@@ -1,5 +1,6 @@
 import { Plus } from "lucide-react";
 import type { Folder, Item } from "../../../types";
+import type { MoveTarget } from "../../../components/MoveSubmenuItem";
 import { FolderOverflowMenu } from "./FolderOverflowMenu";
 import "./FolderRail.css";
 
@@ -11,6 +12,9 @@ interface FolderRailProps {
   onCreate: () => void;
   onRename: (folder: Folder) => void;
   onDelete: (folder: Folder) => void;
+  moveTargets?: MoveTarget[];
+  currentSpaceId?: string | null;
+  onMove?: (folder: Folder, spaceId: string) => void;
 }
 
 export function FolderRail({
@@ -21,6 +25,9 @@ export function FolderRail({
   onCreate,
   onRename,
   onDelete,
+  moveTargets,
+  currentSpaceId,
+  onMove,
 }: FolderRailProps) {
   if (folders.length === 0) {
     return (
@@ -59,7 +66,13 @@ export function FolderRail({
           >
             {folder.name}
             <span className="folder-chip-count">{count}</span>
-            <FolderOverflowMenu onRename={() => onRename(folder)} onDelete={() => onDelete(folder)} />
+            <FolderOverflowMenu
+              onRename={() => onRename(folder)}
+              onDelete={() => onDelete(folder)}
+              moveTargets={moveTargets}
+              currentTargetId={currentSpaceId}
+              onMove={onMove ? (spaceId) => onMove(folder, spaceId) : undefined}
+            />
           </div>
         );
       })}

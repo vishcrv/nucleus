@@ -75,6 +75,11 @@
   cursor: default;
 }
 
+.resolve-overlay-custom {
+  display: flex;
+  justify-content: center;
+}
+
 .resolve-custom-toggle {
   display: flex;
   align-items: center;

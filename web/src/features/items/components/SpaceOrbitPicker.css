@@ -1,0 +1,180 @@
+.space-orbit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.space-orbit-back {
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--nc-border);
+  background: transparent;
+  color: var(--nc-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--nc-transition-fast), border-color var(--nc-transition-fast);
+}
+
+.space-orbit-back:hover {
+  background: var(--nc-hover);
+  border-color: var(--nc-hover);
+}
+
+.space-orbit-stage {
+  position: relative;
+  width: min(680px, 88vw, 58vh);
+  aspect-ratio: 1;
+  margin: 0 auto;
+  outline: none;
+  cursor: pointer;
+}
+
+.space-orbit-level {
+  position: absolute;
+  inset: 0;
+  animation: space-orbit-level-in var(--nc-transition) both;
+}
+
+@keyframes space-orbit-level-in {
+  from {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .space-orbit-level {
+    animation: none;
+  }
+}
+
+.space-orbit-ring {
+  display: block;
+}
+
+/* The donut wedges: outer band only — the inner circle (the hub) stays empty,
+   never sliced, like GTA's character wheel. */
+.space-orbit-wedge {
+  fill: var(--nc-surface);
+  stroke: var(--nc-glass-border);
+  stroke-width: 1;
+  transition: fill var(--nc-transition-fast), stroke var(--nc-transition-fast);
+}
+
+.space-orbit-wedge.is-lounge {
+  fill: var(--nc-accent-soft);
+}
+
+.space-orbit-wedge.is-active {
+  fill: var(--nc-accent-soft);
+  stroke: #ffffff;
+  stroke-width: 1.5;
+  filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.55));
+}
+
+.space-orbit-node {
+  position: absolute;
+  aspect-ratio: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--nc-text-secondary);
+  cursor: pointer;
+  transform: translate(-50%, -50%);
+  transition: color var(--nc-transition-fast), transform var(--nc-transition-fast);
+}
+
+.space-orbit-node:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* The glow lives on the wedge (space-orbit-wedge.is-active below), since that's
+   the segment's actual shape — the node just gets brighter/bigger in place,
+   no separate circular halo that wouldn't match the pie-slice underneath it. */
+.space-orbit-node.is-active {
+  color: #ffffff;
+  text-shadow: 0 0 10px rgba(255, 255, 255, 0.6);
+  transform: translate(-50%, -50%) scale(1.14);
+}
+
+.space-orbit-node.is-lounge {
+  color: var(--nc-accent);
+}
+
+.space-orbit-node-emoji {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.space-orbit-node-name {
+  width: 100%;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.space-orbit-hub {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 38%;
+  height: 38%;
+  padding: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.03);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.space-orbit-hub-label {
+  max-width: 100%;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--nc-text);
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.space-orbit-hub-hint {
+  font-size: 10px;
+  color: var(--nc-muted);
+}
+
+.space-orbit-empty {
+  margin: 0;
+  padding: 24px 0;
+  font-size: 13px;
+  color: var(--nc-muted);
+  text-align: center;
+}

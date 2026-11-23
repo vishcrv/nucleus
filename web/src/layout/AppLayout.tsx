@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
-import { Outlet } from "react-router-dom";
+import { Outlet, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Sidebar } from "./Sidebar";
 import { CommandPalette } from "./CommandPalette";
 import { SettingsModal } from "./SettingsModal";
 import { api, BASE_URL } from "../lib/api";
+import { isTypingTarget } from "../lib/isTypingTarget";
+import { useTransitionNavigate } from "../lib/routeTransition";
 import "./AppLayout.css";
 
 const STORAGE_KEY = "nc-sidebar-collapsed";
@@ -44,6 +46,8 @@ export function AppLayout() {
   });
   const [searchOpen, setSearchOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const location = useLocation();
+  const navigate = useTransitionNavigate();
 
   useWallpaperSync();
 
@@ -56,11 +60,17 @@ export function AppLayout() {
       if ((e.metaKey || e.ctrlKey) && (e.key === " ")) {
         e.preventDefault();
         setSearchOpen((o) => !o);
+        return;
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey || isTypingTarget(e.target)) return;
+      if (e.key === "s") {
+        e.preventDefault();
+        navigate(location.pathname === "/spaces" ? "/" : "/spaces");
       }
     }
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, []);
+  }, [navigate, location.pathname]);
 
   return (
     <div className="app-shell">

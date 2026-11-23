@@ -99,9 +99,6 @@ Key/value store; values are JSON-encoded.
 CREATE TABLE settings ( key TEXT PRIMARY KEY, value TEXT NOT NULL );
 ```
 
-- Known key: `auto_mode` (boolean). When true, a confidently-*suggested* new space is
-  auto-created and assigned instead of parking the item as pending.
-
 ### Table: `skills`
 
 User-authored markdown "skills" (reusable notes/prompts), unrelated to items.
@@ -157,7 +154,6 @@ Pipeline:
      classification skipped.
    - Else if a caption exists → `classifySpace(...)`:
      - `matched` → assign, `status = "saved"`.
-     - else if `auto_mode` on and a `suggested` name → `findOrCreateSpaceByName`, assign, `saved`.
      - else → store `suggested_space`, leave `status = "pending_space"`.
    - Else (no caption) → `status = "pending_space"`.
 6. Long-caption split applied last (see schema notes). Returns the item `201`.
@@ -190,8 +186,7 @@ leaves the item pending.
 ### `/api/settings` — Key/value settings · `routes/settings.ts`
 
 ```
-GET   /api/settings/:key   → { value }   (auto_mode defaults to false)
-PATCH /api/settings/:key   Body: { value } → { value }   (JSON-encoded)
+GET   /api/settings/:key   → { value } PATCH /api/settings/:key   Body: { value } → { value }   (JSON-encoded)
 ```
 
 ### `/api/skills` — Skills · `routes/skills.ts`
@@ -251,7 +246,7 @@ PendingScreen  → equivalent of /pending
 | Area | Current state |
 |---|---|
 | Rate limiting | None — single user |
-| CORS | Enabled; origin from `CORS_ORIGIN` (default Vite dev server `:5173`) |
+| CORS | Enabled; origin from `CORS_ORIGIN` (default Vite dev server `:48213`) |
 | Security headers / HTTPS | None — localhost only |
 | Error handling | `ApiError` + `app.onError` → structured JSON; pipeline steps wrapped in try/catch |
 | Apify / fetch failures | Swallowed — item still saved (caption/thumbnail may be null) |
@@ -280,7 +275,7 @@ APIFY_API_TOKEN=apify_api_...
 # Optional
 DATABASE_URL=./nucleus.db        # defaults to ./nucleus.db
 PORT=3000                        # defaults to 3000
-CORS_ORIGIN=http://localhost:5173
+CORS_ORIGIN=http://localhost:48213
 # NODE_EXTRA_CA_CERTS=./avast-root.pem   # only if a local AV/proxy does TLS interception
 ```
 > Required at boot (`index.ts`): `API_KEY`, `MODEL`, `API_URL`, `APIFY_API_TOKEN`.

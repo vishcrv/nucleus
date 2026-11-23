@@ -36,9 +36,29 @@
   flex-shrink: 0;
 }
 
-.palette-input-icon {
-  color: var(--nc-muted);
+.palette-mode-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
   flex-shrink: 0;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--nc-muted);
+  cursor: pointer;
+  transition: background var(--nc-transition-fast), color var(--nc-transition-fast);
+}
+
+.palette-mode-toggle:hover {
+  background: var(--nc-hover);
+  color: var(--nc-text);
+}
+
+.palette-mode-toggle.is-active {
+  background: var(--nc-accent-soft);
+  color: var(--nc-accent);
 }
 
 .palette-input-row input {
@@ -108,6 +128,14 @@
 .palette-result:focus-visible {
   background: var(--nc-hover);
   outline: none;
+}
+
+.palette-result-space {
+  color: var(--nc-muted);
+}
+
+.palette-result-space .palette-result-caption {
+  color: var(--nc-text);
 }
 
 .palette-result-thumb {

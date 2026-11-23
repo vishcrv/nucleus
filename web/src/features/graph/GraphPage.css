@@ -1,0 +1,220 @@
+.graph-page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.graph-header {
+  flex-shrink: 0;
+  padding: 28px 32px 12px;
+}
+
+.graph-title {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 700;
+  color: var(--nc-text);
+}
+
+.graph-subtitle {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: var(--nc-text-secondary);
+}
+
+.graph-canvas-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.graph-canvas-wrap canvas {
+  cursor: grab;
+}
+
+.graph-status {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: var(--nc-text-secondary);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+/* ---- Settings panel ---- */
+.graph-panel {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 260px;
+  max-height: calc(100% - 32px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+  border-radius: var(--nc-radius-xl);
+  background: var(--nc-card);
+  backdrop-filter: var(--nc-glass-blur);
+  -webkit-backdrop-filter: var(--nc-glass-blur);
+  border: 1px solid var(--nc-glass-border);
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.35);
+  z-index: 10;
+}
+
+.graph-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--nc-text);
+}
+
+.graph-panel-header span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.graph-panel-close,
+.graph-panel-reopen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: var(--nc-text-secondary);
+  cursor: pointer;
+  border-radius: 8px;
+  transition: background var(--nc-transition-fast), color var(--nc-transition-fast);
+}
+
+.graph-panel-close {
+  width: 26px;
+  height: 26px;
+}
+
+.graph-panel-close:hover {
+  background: var(--nc-hover);
+  color: var(--nc-text);
+}
+
+.graph-panel-reopen {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--nc-radius-md);
+  background: var(--nc-card);
+  backdrop-filter: var(--nc-glass-blur);
+  -webkit-backdrop-filter: var(--nc-glass-blur);
+  border: 1px solid var(--nc-glass-border);
+  z-index: 10;
+}
+
+.graph-panel-reopen:hover {
+  color: var(--nc-text);
+}
+
+.graph-panel-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: var(--nc-radius-md);
+  background: var(--nc-surface);
+  border: 1px solid var(--nc-glass-border);
+  color: var(--nc-muted);
+}
+
+.graph-panel-search input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--nc-text);
+  font-size: 13px;
+  font-family: inherit;
+}
+
+.graph-panel-search input::placeholder {
+  color: var(--nc-muted);
+}
+
+.graph-panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.graph-panel-actions button {
+  flex: 1;
+  min-width: 76px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: var(--nc-radius-sm);
+  border: 1px solid var(--nc-glass-border);
+  background: var(--nc-surface);
+  color: var(--nc-text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background var(--nc-transition-fast), color var(--nc-transition-fast);
+}
+
+.graph-panel-actions button:hover {
+  background: var(--nc-hover);
+  color: var(--nc-text);
+}
+
+.graph-panel-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.graph-panel-section h3 {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--nc-muted);
+}
+
+.graph-panel-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--nc-text-secondary);
+}
+
+.graph-panel-field input[type="range"] {
+  width: 100%;
+  accent-color: var(--nc-accent);
+}
+
+.graph-panel-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--nc-text-secondary);
+}
+
+.graph-panel-toggle input[type="checkbox"] {
+  accent-color: var(--nc-accent);
+  width: 16px;
+  height: 16px;
+}

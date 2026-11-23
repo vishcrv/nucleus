@@ -11,6 +11,13 @@
   border: 1px solid var(--nc-glass-border);
   cursor: pointer;
   transition: transform var(--nc-transition-fast), border-color var(--nc-transition-fast);
+  /* Off-screen cards skip layout/paint entirely instead of every blurred
+     card's backdrop-filter recompositing on every scroll frame — the main
+     cause of janky scroll through a long card grid. contain-intrinsic-size
+     is only a placeholder for the very first paint; the browser remembers
+     each card's real size after that. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 215px;
 }
 
 .space-card:hover,
@@ -54,4 +61,18 @@
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--nc-muted);
+}
+
+/* A light/bright chosen color needs dark text instead of the default
+   white-on-dark-glass — computed per-card in subSpaceColor.ts. */
+.space-card.has-light-bg .space-card-title {
+  color: #1a1a1a;
+}
+
+.space-card.has-light-bg .space-card-body {
+  color: rgba(26, 26, 26, 0.75);
+}
+
+.space-card.has-light-bg .space-card-footer {
+  color: rgba(26, 26, 26, 0.55);
 }

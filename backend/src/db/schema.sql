@@ -5,6 +5,7 @@ CREATE TABLE IF NOT EXISTS spaces (
   description      TEXT,
   parent_space_id  TEXT REFERENCES spaces(id) ON DELETE CASCADE,
   color            TEXT,
+  pattern          TEXT,
   sort_order       INTEGER,
   created_at       TEXT NOT NULL,
   updated_at       TEXT NOT NULL

@@ -118,3 +118,24 @@
 .btn-secondary:hover {
   background: var(--nc-hover);
 }
+
+.spaces-divider {
+  height: 40px;
+  margin: 28px 0;
+  cursor: grab;
+  display: flex;
+  align-items: center;
+}
+
+.spaces-divider::before {
+  content: "";
+  display: block;
+  width: 100%;
+  height: 1px;
+  background: var(--nc-glass-border);
+}
+
+.spaces-divider:hover::before,
+.spaces-divider.is-dragging::before {
+  background: var(--nc-text-secondary);
+}

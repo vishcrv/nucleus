@@ -8,8 +8,7 @@ import { normalizeUrl, urlFallbackText } from "../core/urlUtils.js";
 import { splitFirstSentence } from "../core/splitCaption.js";
 import { cacheImage } from "../core/cacheImage.js";
 import { classifySpace } from "../core/classifySpace.js";
-import { findOrCreateSpaceByName, getSpacePath } from "./spaces.js";
-import { getAutoMode } from "./settings.js";
+import { getSpacePath } from "./spaces.js";
 import type { Folder, Item, Space } from "../types.js";
 
 export const save = new Hono();
@@ -119,9 +118,6 @@ save.post("/", async (c) => {
         if (matchedFolder) {
           item.folder_id = matchedFolder.id;
         }
-      } else if (getAutoMode() && suggested) {
-        item.space_id = findOrCreateSpaceByName(suggested).id;
-        item.status = "saved";
       } else {
         item.suggested_space = suggested;
       }

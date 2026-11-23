@@ -82,6 +82,9 @@ export function migrate() {
     if (!spaceCols.has("color")) {
       db.exec("ALTER TABLE spaces ADD COLUMN color TEXT");
     }
+    if (!spaceCols.has("pattern")) {
+      db.exec("ALTER TABLE spaces ADD COLUMN pattern TEXT");
+    }
     if (!spaceCols.has("sort_order")) {
       db.exec("ALTER TABLE spaces ADD COLUMN sort_order INTEGER");
     }

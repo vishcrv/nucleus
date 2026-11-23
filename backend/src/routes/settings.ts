@@ -25,11 +25,6 @@ function writeSetting(key: string, value: unknown) {
   ).run(key, JSON.stringify(value));
 }
 
-export function getAutoMode(): boolean {
-  const value = readSetting("auto_mode");
-  return typeof value === "boolean" ? value : false;
-}
-
 // Registered ahead of the generic "/:key" route below so it isn't swallowed
 // by it (Hono matches param routes for any single-segment path).
 settings.get("/stats", (c) => {
@@ -76,13 +71,10 @@ settings.delete("/wallpaper", (c) => {
 settings.get("/:key", (c) => {
   const key = c.req.param("key");
   const value = readSetting(key);
-  if (value === undefined && key === "auto_mode") {
-    return c.json({ value: false });
-  }
   return c.json({ value: value ?? null });
 });
 
-const ALLOWED_SETTING_KEYS = new Set(["auto_mode", "wallpaper"]);
+const ALLOWED_SETTING_KEYS = new Set(["wallpaper", "spaces_divider_index"]);
 
 settings.patch("/:key", async (c) => {
   const key = c.req.param("key");

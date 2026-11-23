@@ -15,7 +15,10 @@ async function runApifyActor(actorPath: string, body: unknown): Promise<unknown[
   }
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 8000);
+  // run-sync-get-dataset-items waits for the actor to finish before responding —
+  // for Instagram this routinely takes 10-20s+, so a short timeout here aborts
+  // runs that were about to succeed (previously 8s; measured real runs up to ~20s).
+  const timeout = setTimeout(() => controller.abort(), 30000);
   try {
     const res = await fetch(
       `https://api.apify.com/v2/acts/${actorPath}/run-sync-get-dataset-items?token=${token}`,
@@ -26,11 +29,15 @@ async function runApifyActor(actorPath: string, body: unknown): Promise<unknown[
         signal: controller.signal,
       },
     );
-    if (!res.ok) return null;
+    if (!res.ok) {
+      console.error(`Apify actor ${actorPath} returned ${res.status}:`, await res.text());
+      return null;
+    }
 
     const items = await res.json();
     return Array.isArray(items) && items.length > 0 ? items : null;
-  } catch {
+  } catch (err) {
+    console.error(`Apify actor ${actorPath} failed:`, err);
     return null;
   } finally {
     clearTimeout(timeout);

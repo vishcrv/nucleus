@@ -1,6 +1,7 @@
 import type { Space } from "../../../types";
 import { formatRelativeTime } from "../../../lib/relativeTime";
 import { useTransitionNavigate } from "../../../lib/routeTransition";
+import { cardVisualStyle } from "../../../lib/subSpaceColor";
 import { SpaceOverflowMenu } from "./SpaceOverflowMenu";
 import "./SpaceCard.css";
 
@@ -22,12 +23,14 @@ export function SpaceCard({
   onDelete,
 }: SpaceCardProps) {
   const navigate = useTransitionNavigate();
+  const { style, prefersDarkText } = cardVisualStyle(space.color, space.pattern);
 
   return (
     <div
-      className="space-card"
+      className={`space-card${prefersDarkText ? " has-light-bg" : ""}`}
       role="button"
       tabIndex={0}
+      style={style}
       onClick={() => navigate(`/spaces/${space.id}`)}
       onKeyDown={(e) => {
         if (e.key === "Enter") navigate(`/spaces/${space.id}`);

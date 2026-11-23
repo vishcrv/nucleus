@@ -1,7 +1,6 @@
 import { HeroSearchBar } from "./components/HeroSearchBar";
 import { QuickSpaces } from "./components/QuickSpaces";
 import { PendingPill } from "./components/PendingPill";
-import { AutoModeToggle } from "./components/AutoModeToggle";
 import "./HomePage.css";
 import { useMemo } from "react";
 
@@ -43,7 +42,6 @@ export function HomePage() {
         <div className="home-page-hero">
         <h1 className="home-page-title">{heroMessage}</h1>
 
-        <AutoModeToggle />
         <HeroSearchBar />
 
         {/* <Link to="/spaces" className="home-browse-spaces">

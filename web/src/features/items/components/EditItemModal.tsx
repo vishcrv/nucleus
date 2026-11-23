@@ -1,23 +1,21 @@
 import { useRef, useState } from "react";
 import { X, Upload } from "lucide-react";
-import type { Item, Space } from "../../../types";
+import type { Item } from "../../../types";
 import { api } from "../../../lib/api";
 import { useEscapeKey } from "../../../lib/useEscapeKey";
 import { ThumbImage } from "./ThumbImage";
 
 interface EditItemModalProps {
   item: Item;
-  spaces: Space[];
   submitting: boolean;
   error?: boolean;
   onClose: () => void;
-  onSubmit: (data: { caption: string; space_id: string }) => void;
+  onSubmit: (data: { caption: string }) => void;
   onThumbnailUploaded?: (item: Item) => void;
 }
 
 export function EditItemModal({
   item,
-  spaces,
   submitting,
   error,
   onClose,
@@ -25,7 +23,6 @@ export function EditItemModal({
   onThumbnailUploaded,
 }: EditItemModalProps) {
   const [caption, setCaption] = useState(item.caption ?? "");
-  const [spaceId, setSpaceId] = useState(item.space_id ?? "");
   const [thumbnail, setThumbnail] = useState(item.thumbnail);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState(false);
@@ -52,8 +49,7 @@ export function EditItemModal({
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!spaceId) return;
-    onSubmit({ caption: caption.trim(), space_id: spaceId });
+    onSubmit({ caption: caption.trim() });
   }
 
   return (
@@ -108,24 +104,13 @@ export function EditItemModal({
             />
           </label>
 
-          <label className="modal-field">
-            <span className="modal-label">Space</span>
-            <select value={spaceId} onChange={(e) => setSpaceId(e.target.value)} required>
-              {spaces.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </label>
-
           {error && <p className="modal-error">Couldn't save changes. Is the backend running?</p>}
 
           <div className="modal-footer">
             <button type="button" className="btn-secondary" onClick={onClose}>
               Cancel
             </button>
-            <button type="submit" className="btn-primary" disabled={submitting || !spaceId}>
+            <button type="submit" className="btn-primary" disabled={submitting}>
               Save changes
             </button>
           </div>

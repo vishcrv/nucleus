@@ -219,6 +219,35 @@
   color: var(--nc-text);
 }
 
+.pattern-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pattern-swatch {
+  border: 1px solid var(--nc-glass-border);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--nc-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 999px;
+  padding: 7px 12px;
+  transition: background var(--nc-transition-fast), border-color var(--nc-transition-fast), color var(--nc-transition-fast);
+}
+
+.pattern-swatch:hover {
+  background: var(--nc-hover);
+  color: var(--nc-text);
+}
+
+.pattern-swatch.is-active {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: var(--nc-accent);
+  color: var(--nc-text);
+}
+
 .add-modal-note-hint {
   margin: 0 0 20px;
   font-size: 13px;

@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { ExternalLink, RefreshCw, X } from "lucide-react";
 import { api } from "../../../lib/api";
-import { buildSpaceMoveTargets } from "../../../lib/moveTargets";
 import type { Item } from "../../../types";
 import { PlatformBadge } from "../../items/components/PlatformBadge";
 import { ThumbImage } from "../../items/components/ThumbImage";
@@ -69,7 +68,7 @@ export function PendingItemCard({ item, resolving, onResolve, onRetry, onDelete 
 
         <ResolveSpaceControls
           suggestedSpace={item.suggested_space}
-          spaces={buildSpaceMoveTargets(spaces)}
+          spaces={spaces ?? []}
           disabled={resolving}
           onResolve={onResolve}
         />

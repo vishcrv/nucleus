@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Check, Plus, Sparkles, X, Layers } from "lucide-react";
 import type { Space } from "../../../types";
-import { MoveToModal } from "./MoveToModal";
+import { SpaceOrbitOverlay } from "./SpaceOrbitOverlay";
 import "./ResolveSpaceControls.css";
 
 export type ResolveAction =
@@ -12,10 +12,19 @@ export type ResolveAction =
 
 interface ResolveSpaceControlsProps {
   suggestedSpace: string | null;
+  /** Raw (unflattened) spaces — parent_space_id intact. */
   spaces: Space[];
   disabled?: boolean;
   onResolve: (body: ResolveAction) => void;
   showDecline?: boolean;
+  /** Open the full-page space wheel immediately instead of waiting for a "Choose a space" click — the manual add-link flow has nothing else worth showing first. */
+  autoOpenPicker?: boolean;
+  /** Extra content shown above the wheel in the overlay (e.g. an item preview). */
+  overlayPreview?: ReactNode;
+  /** Extra content shown below the wheel in the overlay (e.g. a skip action, an error message) — rendered after the "Custom" control. */
+  overlayFooter?: ReactNode;
+  /** Overrides the overlay's close behavior (defaults to just closing the picker) — the add-link flow wants closing the wheel to dismiss the whole resolve step instead. */
+  onPickerClose?: () => void;
 }
 
 export function ResolveSpaceControls({
@@ -24,10 +33,14 @@ export function ResolveSpaceControls({
   disabled,
   onResolve,
   showDecline = true,
+  autoOpenPicker = false,
+  overlayPreview,
+  overlayFooter,
+  onPickerClose,
 }: ResolveSpaceControlsProps) {
   const [customOpen, setCustomOpen] = useState(false);
   const [customName, setCustomName] = useState("");
-  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(autoOpenPicker);
 
   function submitCustom(e: React.FormEvent) {
     e.preventDefault();
@@ -38,60 +51,18 @@ export function ResolveSpaceControls({
     setCustomOpen(false);
   }
 
-  return (
-    <div className="resolve-controls">
-      {suggestedSpace && (
-        <div className="resolve-suggestion">
-          <Sparkles size={14} />
-          <span>
-            Suggested: <strong>{suggestedSpace}</strong>
-          </span>
-        </div>
-      )}
+  function closePicker() {
+    if (onPickerClose) onPickerClose();
+    else setPickerOpen(false);
+  }
 
-      <div className="resolve-actions">
-        {suggestedSpace && (
-          <button
-            type="button"
-            className="resolve-accept"
-            disabled={disabled}
-            onClick={() => onResolve({ action: "accept" })}
-          >
-            <Check size={14} /> Accept
-          </button>
-        )}
-        {suggestedSpace && showDecline && (
-          <button
-            type="button"
-            className="resolve-decline"
-            disabled={disabled}
-            aria-label="Decline suggestion"
-            title="Decline suggestion"
-            onClick={() => onResolve({ action: "decline" })}
-          >
-            <X size={14} />
-          </button>
-        )}
-        <button
-          type="button"
-          className="resolve-custom-toggle"
-          disabled={disabled}
-          onClick={() => setPickerOpen(true)}
-        >
-          <Layers size={14} /> Choose a space
+  const customControl = (
+    <>
+      {!customOpen && (
+        <button type="button" className="resolve-custom-toggle" disabled={disabled} onClick={() => setCustomOpen(true)}>
+          <Plus size={14} /> Custom space
         </button>
-        {!customOpen && (
-          <button
-            type="button"
-            className="resolve-custom-toggle"
-            disabled={disabled}
-            onClick={() => setCustomOpen(true)}
-          >
-            <Plus size={14} /> Custom
-          </button>
-        )}
-      </div>
-
+      )}
       {customOpen && (
         <form className="resolve-custom-form" onSubmit={submitCustom}>
           <input
@@ -110,17 +81,100 @@ export function ResolveSpaceControls({
           </button>
         </form>
       )}
+    </>
+  );
+
+  // Compact inline layout — used on the Pending page's small cards, where the
+  // wheel is click-to-open and everything else stays visible on the card.
+  const cardActions = (
+    <>
+      {suggestedSpace && (
+        <div className="resolve-suggestion">
+          <Sparkles size={14} />
+          <span>
+            Suggested: <strong>{suggestedSpace}</strong>
+          </span>
+        </div>
+      )}
+      <div className="resolve-actions">
+        {suggestedSpace && (
+          <button type="button" className="resolve-accept" disabled={disabled} onClick={() => onResolve({ action: "accept" })}>
+            <Check size={14} /> Accept
+          </button>
+        )}
+        {suggestedSpace && showDecline && (
+          <button
+            type="button"
+            className="resolve-decline"
+            disabled={disabled}
+            aria-label="Decline suggestion"
+            title="Decline suggestion"
+            onClick={() => onResolve({ action: "decline" })}
+          >
+            <X size={14} />
+          </button>
+        )}
+        <button type="button" className="resolve-custom-toggle" disabled={disabled} onClick={() => setPickerOpen(true)}>
+          <Layers size={14} /> Choose a space
+        </button>
+        {customControl}
+      </div>
+    </>
+  );
+
+  return (
+    <div className="resolve-controls">
+      {!autoOpenPicker && cardActions}
 
       {pickerOpen && (
-        <MoveToModal
-          title="Choose a space"
-          targets={spaces}
-          submitting={!!disabled}
-          onClose={() => setPickerOpen(false)}
-          onMove={(spaceId) => {
+        <SpaceOrbitOverlay
+          spaces={spaces}
+          submitting={disabled}
+          onPick={(spaceId) => {
             onResolve({ action: "existing", spaceId });
-            setPickerOpen(false);
+            if (!autoOpenPicker) setPickerOpen(false);
           }}
+          onClose={closePicker}
+          preview={
+            autoOpenPicker ? (
+              <>
+                {overlayPreview}
+                {suggestedSpace && (
+                  <div className="resolve-suggestion">
+                    <Sparkles size={14} />
+                    <span>
+                      Suggested: <strong>{suggestedSpace}</strong>
+                    </span>
+                  </div>
+                )}
+                {suggestedSpace && (
+                  <div className="resolve-actions">
+                    <button type="button" className="resolve-accept" disabled={disabled} onClick={() => onResolve({ action: "accept" })}>
+                      <Check size={14} /> Accept
+                    </button>
+                    {showDecline && (
+                      <button
+                        type="button"
+                        className="resolve-decline"
+                        disabled={disabled}
+                        aria-label="Decline suggestion"
+                        title="Decline suggestion"
+                        onClick={() => onResolve({ action: "decline" })}
+                      >
+                        <X size={14} />
+                      </button>
+                    )}
+                  </div>
+                )}
+              </>
+            ) : undefined
+          }
+          footer={
+            <>
+              {autoOpenPicker && <div className="resolve-overlay-custom">{customControl}</div>}
+              {overlayFooter}
+            </>
+          }
         />
       )}
     </div>

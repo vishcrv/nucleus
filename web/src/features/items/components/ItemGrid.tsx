@@ -1,5 +1,6 @@
 import type { HTMLAttributes } from "react";
 import type { Item } from "../../../types";
+import type { MoveTarget } from "../../../components/MoveSubmenuItem";
 import { ItemCard } from "./ItemCard";
 import "./ItemGrid.css";
 
@@ -7,8 +8,10 @@ interface ItemGridProps {
   items: Item[];
   onOpen?: (item: Item) => void;
   onEdit?: (item: Item) => void;
-  onMove?: (item: Item) => void;
-  onMoveToFolder?: (item: Item) => void;
+  moveTargets?: MoveTarget[];
+  onMoveToSpace?: (item: Item, spaceId: string) => void;
+  moveToFolderTargets?: MoveTarget[];
+  onMoveToFolder?: (item: Item, folderId: string) => void;
   onArchive?: (item: Item) => void;
   onDelete?: (item: Item) => void;
   dragEnabled?: boolean;
@@ -20,7 +23,9 @@ export function ItemGrid({
   items,
   onOpen,
   onEdit,
-  onMove,
+  moveTargets,
+  onMoveToSpace,
+  moveToFolderTargets,
   onMoveToFolder,
   onArchive,
   onDelete,
@@ -40,7 +45,9 @@ export function ItemGrid({
             item={item}
             onOpen={onOpen}
             onEdit={onEdit}
-            onMove={onMove}
+            moveTargets={moveTargets}
+            onMoveToSpace={onMoveToSpace}
+            moveToFolderTargets={moveToFolderTargets}
             onMoveToFolder={onMoveToFolder}
             onArchive={onArchive}
             onDelete={onDelete}

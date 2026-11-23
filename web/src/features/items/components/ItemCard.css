@@ -1,5 +1,8 @@
 .item-card {
   position: relative;
+  /* See SpaceCard.css — same scroll-jank fix for a grid of many blurred cards. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 320px;
 }
 
 .item-card-link {

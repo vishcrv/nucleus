@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Inbox } from "lucide-react";
 import { api } from "../../lib/api";
@@ -10,6 +10,7 @@ import { SortDropdown } from "../../components/SortDropdown";
 import type { Item } from "../../types";
 import { EmptyItems } from "../items/components/EmptyItems";
 import type { ResolveAction } from "../items/components/ResolveSpaceControls";
+import { ResolveSpaceModal } from "../home/components/ResolveSpaceModal";
 import { PendingItemCard } from "./components/PendingItemCard";
 import "./PendingPage.css";
 
@@ -24,7 +25,14 @@ const SORT_OPTIONS: { value: PendingSortOption; label: string }[] = [
 export function PendingPage() {
   const queryClient = useQueryClient();
   const backLinkProps = useTransitionLinkProps("/");
-  const [sort, setSort] = useState<PendingSortOption>("recently_saved");
+  const [sort, setSort] = useState<PendingSortOption>("custom");
+
+  // A multi-link paste lands here with the new item ids: sort them one after
+  // another (wheel → card → confirm), then fall back to the grid when done.
+  const location = useLocation();
+  const [batch, setBatch] = useState<string[]>(
+    () => (location.state as { batch?: string[] } | null)?.batch ?? [],
+  );
 
   const { data: items, isLoading, isError } = useQuery({
     queryKey: ["items", { status: "pending_space" }],
@@ -56,6 +64,11 @@ export function PendingPage() {
     }
     return sorted;
   }, [items, sort]);
+
+  const batchItem = useMemo(() => {
+    const byId = new Map((items ?? []).map((i) => [i.id, i]));
+    return batch.map((id) => byId.get(id)).find((i): i is Item => i !== undefined);
+  }, [items, batch]);
 
   const isCustomSort = sort === "custom";
   const reorderMutation = useMutation({
@@ -155,6 +168,15 @@ export function PendingPage() {
             </div>
           ))}
         </div>
+      )}
+
+      {batchItem && (
+        <ResolveSpaceModal
+          key={batchItem.id}
+          item={batchItem}
+          onClose={() => setBatch([])}
+          onResolved={() => setBatch((b) => b.filter((id) => id !== batchItem.id))}
+        />
       )}
     </div>
   );

@@ -1,4 +1,5 @@
 import type { Item } from "../../../types";
+import type { MoveTarget } from "../../../components/MoveSubmenuItem";
 import { PlatformBadge } from "./PlatformBadge";
 import { ThumbImage } from "./ThumbImage";
 import { ItemOverflowMenu } from "./ItemOverflowMenu";
@@ -9,14 +10,26 @@ interface ItemCardProps {
   item: Item;
   onOpen?: (item: Item) => void;
   onEdit?: (item: Item) => void;
-  onMove?: (item: Item) => void;
-  onMoveToFolder?: (item: Item) => void;
+  moveTargets?: MoveTarget[];
+  onMoveToSpace?: (item: Item, spaceId: string) => void;
+  moveToFolderTargets?: MoveTarget[];
+  onMoveToFolder?: (item: Item, folderId: string) => void;
   onArchive?: (item: Item) => void;
   onDelete?: (item: Item) => void;
 }
 
-export function ItemCard({ item, onOpen, onEdit, onMove, onMoveToFolder, onArchive, onDelete }: ItemCardProps) {
-  const hasMenu = onEdit || onMove || onArchive || onDelete;
+export function ItemCard({
+  item,
+  onOpen,
+  onEdit,
+  moveTargets,
+  onMoveToSpace,
+  moveToFolderTargets,
+  onMoveToFolder,
+  onArchive,
+  onDelete,
+}: ItemCardProps) {
+  const hasMenu = onEdit || (moveTargets && onMoveToSpace) || onArchive || onDelete;
   const archived = item.status === "archived";
   const isNote = item.type === "note";
   const thumbnail = item.thumbnail ?? item.images?.[0]?.path ?? null;
@@ -59,8 +72,12 @@ export function ItemCard({ item, onOpen, onEdit, onMove, onMoveToFolder, onArchi
           <ItemOverflowMenu
             archived={archived}
             onEdit={() => onEdit?.(item)}
-            onMove={() => onMove?.(item)}
-            onMoveToFolder={onMoveToFolder ? () => onMoveToFolder(item) : undefined}
+            moveTargets={moveTargets ?? []}
+            currentSpaceId={item.space_id}
+            onMoveToSpace={(spaceId) => onMoveToSpace?.(item, spaceId)}
+            moveToFolderTargets={moveToFolderTargets}
+            currentFolderId={item.folder_id ?? "__none__"}
+            onMoveToFolder={onMoveToFolder ? (folderId) => onMoveToFolder(item, folderId) : undefined}
             onArchive={() => onArchive?.(item)}
             onDelete={() => onDelete?.(item)}
           />

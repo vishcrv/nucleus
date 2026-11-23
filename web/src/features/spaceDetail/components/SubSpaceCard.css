@@ -11,6 +11,9 @@
   border: 1px solid var(--nc-glass-border);
   cursor: pointer;
   transition: transform var(--nc-transition-fast), border-color var(--nc-transition-fast);
+  /* See SpaceCard.css — same scroll-jank fix for a grid of many blurred cards. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 220px;
 }
 
 .sub-space-card:hover,
@@ -60,4 +63,18 @@
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--nc-muted);
+}
+
+/* A light/bright chosen color needs dark text instead of the default
+   white-on-dark-glass — computed per-card in subSpaceColor.ts. */
+.sub-space-card.has-light-bg .sub-space-card-title {
+  color: #1a1a1a;
+}
+
+.sub-space-card.has-light-bg .sub-space-card-body {
+  color: rgba(26, 26, 26, 0.75);
+}
+
+.sub-space-card.has-light-bg .sub-space-card-footer {
+  color: rgba(26, 26, 26, 0.55);
 }

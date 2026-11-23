@@ -5,6 +5,7 @@ export interface Space {
   description: string | null;
   parent_space_id: string | null;
   color: string | null;
+  pattern: string | null;
   sort_order: number | null;
   created_at: string;
   updated_at: string;

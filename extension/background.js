@@ -4,7 +4,8 @@
 // Deliberately localhost:3000 (the backend's own port), NOT api.nucleus.local:
 // the .local name only resolves through the optional Caddy proxy, while the
 // backend always listens here directly — this works in every dev setup.
-const SAVE_ENDPOINT = "http://localhost:3000/api/save";
+const API_BASE = "http://localhost:3000";
+const SAVE_ENDPOINT = `${API_BASE}/api/save`;
 const BADGE_MS = 2000;
 const NOTIFICATION_ID = "nucleus-save-status";
 
@@ -48,6 +49,57 @@ async function showToast(tabId, payload) {
     notify(payload.title, payload.message);
   }
 }
+
+// Shows the full-page space wheel (see wheel.js) over the current tab so a
+// pending item can be filed without switching to the Nucleus app. Needs the
+// space list up front — fetched here (not inside the injected script) so the
+// request stays in the service worker, same as every other backend call in
+// this file, rather than relying on an injected page-context fetch to behave
+// the same way across every site's CSP. Falls back to the plain "pick a
+// space in Nucleus" toast if either the fetch or the injection fails.
+async function showSpaceWheel(tabId, { itemId, pageTitle }) {
+  try {
+    const res = await fetch(`${API_BASE}/api/spaces`);
+    if (!res.ok) throw new Error(`spaces fetch returned ${res.status}`);
+    const spaces = await res.json();
+
+    await chrome.scripting.executeScript({ target: { tabId }, files: ["wheel.js"] });
+    await chrome.scripting.executeScript({
+      target: { tabId },
+      func: (p) => window.__nucleusShowWheel(p),
+      args: [{ itemId, spaces, pageTitle }],
+    });
+  } catch (err) {
+    console.error("Nucleus save: space wheel failed, falling back to toast", err);
+    showToast(tabId, {
+      state: "pending",
+      title: "Needs a space",
+      message: "Saved — pick a space for it in Nucleus.",
+    });
+  }
+}
+
+// The wheel runs in the page's own context (see wheel.js) and talks back to
+// this service worker for the actual resolve call, rather than fetching
+// localhost:3000 directly from the injected script — keeps every backend
+// request on the one fetch path this file already uses successfully.
+chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+  if (msg?.type !== "nucleus-resolve") return;
+  fetch(`${API_BASE}/api/items/${msg.itemId}/resolve`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(msg.body),
+  })
+    .then(async (res) => {
+      if (!res.ok) throw new Error(`resolve returned ${res.status}`);
+      sendResponse({ ok: true, item: await res.json() });
+    })
+    .catch((err) => {
+      console.error("Nucleus resolve: failed", err);
+      sendResponse({ ok: false });
+    });
+  return true; // keep the message channel open for the async sendResponse above
+});
 
 chrome.action.onClicked.addListener(async (tab) => {
   try {
@@ -93,11 +145,7 @@ chrome.action.onClicked.addListener(async (tab) => {
       });
     } else if (item.status === "pending_space") {
       flashBadge("✓", "#3f9c5c");
-      showToast(tab.id, {
-        state: "pending",
-        title: "Needs a space",
-        message: "Saved — pick a space for it in Nucleus.",
-      });
+      showSpaceWheel(tab.id, { itemId: item.id, pageTitle: tab.title });
     } else {
       flashBadge("✓", "#3f9c5c");
       showToast(tab.id, {

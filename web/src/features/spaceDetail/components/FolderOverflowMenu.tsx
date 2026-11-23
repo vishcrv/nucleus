@@ -1,14 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { MoreVertical, Pencil, Trash2 } from "lucide-react";
+import { MoreVertical, Pencil, FolderInput, Trash2 } from "lucide-react";
+import { MoveSubmenuItem, type MoveTarget } from "../../../components/MoveSubmenuItem";
 import "./FolderOverflowMenu.css";
 
 interface FolderOverflowMenuProps {
   onRename: () => void;
   onDelete: () => void;
+  moveTargets?: MoveTarget[];
+  currentTargetId?: string | null;
+  onMove?: (targetId: string) => void;
 }
 
-export function FolderOverflowMenu({ onRename, onDelete }: FolderOverflowMenuProps) {
+export function FolderOverflowMenu({ onRename, onDelete, moveTargets, currentTargetId, onMove }: FolderOverflowMenuProps) {
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState({ top: 0, left: 0 });
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -18,12 +22,19 @@ export function FolderOverflowMenu({ onRename, onDelete }: FolderOverflowMenuPro
     if (!open) return;
 
     function handleClickOutside(e: MouseEvent) {
-      const target = e.target as Node;
+      const target = e.target as HTMLElement;
+      // The move-submenu's flyout panel is portaled to document.body, so it
+      // isn't a descendant of triggerRef/menuRef even while open.
+      if (target.closest?.(".move-submenu-panel")) return;
       if (triggerRef.current?.contains(target)) return;
       if (menuRef.current?.contains(target)) return;
       setOpen(false);
     }
-    function handleScrollOrResize() {
+    function handleScrollOrResize(e: Event) {
+      // Scrolling inside the move-submenu's own (portaled) list shouldn't
+      // close the parent menu.
+      const target = e.target as HTMLElement | null;
+      if (target?.closest?.(".move-submenu-panel")) return;
       setOpen(false);
     }
     document.addEventListener("mousedown", handleClickOutside);
@@ -85,6 +96,16 @@ export function FolderOverflowMenu({ onRename, onDelete }: FolderOverflowMenuPro
                 Rename
               </button>
             </li>
+            {moveTargets && onMove && (
+              <MoveSubmenuItem
+                icon={<FolderInput size={14} />}
+                label="Move to space"
+                targets={moveTargets}
+                currentTargetId={currentTargetId}
+                onSelect={onMove}
+                onDone={() => setOpen(false)}
+              />
+            )}
             <li>
               <button type="button" role="menuitem" className="is-danger" onClick={run(onDelete)}>
                 <Trash2 size={14} />

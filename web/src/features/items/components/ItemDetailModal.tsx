@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { X, Download, Eye, Pencil, ExternalLink, ImagePlus } from "lucide-react";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { createPortal } from "react-dom";
+import { X, Download, ExternalLink, ImagePlus } from "lucide-react";
 import type { Item } from "../../../types";
 import { PlatformBadge } from "./PlatformBadge";
 import { ThumbImage } from "./ThumbImage";
+import { NoteEditor } from "./NoteEditor";
 import { formatRelativeTime } from "../../../lib/relativeTime";
 import { getYoutubeEmbedUrl } from "../../../lib/youtube";
 import { useEscapeKey } from "../../../lib/useEscapeKey";
@@ -18,6 +18,8 @@ interface ItemDetailModalProps {
   onUploadImages?: (files: File[]) => void;
   onDeleteImage?: (imageId: string) => void;
   uploadingImages?: boolean;
+  /** Sorting flow: shows a confirm button that files the item (notes optional). */
+  confirm?: { label: string; pending?: boolean; onConfirm: (notes: string) => void };
 }
 
 export function ItemDetailModal({
@@ -28,10 +30,10 @@ export function ItemDetailModal({
   onUploadImages,
   onDeleteImage,
   uploadingImages,
+  confirm,
 }: ItemDetailModalProps) {
   const isNote = item.type === "note";
   const [notes, setNotes] = useState(item.notes ?? "");
-  const [mode, setMode] = useState<"edit" | "preview">("edit");
   const [heading, setHeading] = useState(item.caption ?? "");
   const [description, setDescription] = useState(item.description ?? "");
   const galleryInputRef = useRef<HTMLInputElement>(null);
@@ -124,14 +126,75 @@ export function ItemDetailModal({
     URL.revokeObjectURL(url);
   }
 
-  const meta = isNote ? "" : [item.platform, item.author].filter(Boolean).join(" · ");
   const youtubeEmbedUrl =
     item.url && item.platform.toLowerCase() === "youtube" ? getYoutubeEmbedUrl(item.url) : null;
+  const meta = isNote ? "" : [item.platform, item.author].filter(Boolean).join(" · ");
 
-  return (
+  const gallery = (
+    <div className="item-detail-gallery">
+      <div className="item-detail-gallery-grid">
+        {(item.images ?? []).map((img) => (
+          <div key={img.id} className="item-detail-gallery-item">
+            <ThumbImage src={img.path} alt="Note image" />
+            <button
+              type="button"
+              className="item-detail-gallery-remove"
+              aria-label="Remove image"
+              onClick={() => onDeleteImage?.(img.id)}
+            >
+              <X size={12} />
+            </button>
+          </div>
+        ))}
+        <button
+          type="button"
+          className="item-detail-gallery-add"
+          disabled={uploadingImages}
+          onClick={() => galleryInputRef.current?.click()}
+        >
+          <ImagePlus size={20} />
+          <span>{uploadingImages ? "Uploading…" : "Add images"}</span>
+        </button>
+      </div>
+      <input ref={galleryInputRef} type="file" accept="image/*" multiple hidden onChange={handleGalleryFiles} />
+    </div>
+  );
+
+  const previewCard = (
+    <div className="item-detail-preview-card">
+      <div className={`item-detail-thumb${youtubeEmbedUrl ? " is-video" : ""}`}>
+        {youtubeEmbedUrl ? (
+          <iframe
+            className="item-detail-youtube"
+            src={youtubeEmbedUrl}
+            title={item.caption ?? "YouTube video player"}
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            referrerPolicy="strict-origin-when-cross-origin"
+            allowFullScreen
+          />
+        ) : (
+          <a href={item.url ?? undefined} target="_blank" rel="noreferrer" className="item-detail-thumb-link">
+            <ThumbImage src={item.thumbnail} alt={item.caption ?? `${item.platform} preview`} />
+            <span className="item-detail-open">
+              <ExternalLink size={14} /> Open link
+            </span>
+          </a>
+        )}
+        <PlatformBadge platform={item.platform} url={item.url ?? ""} />
+      </div>
+      <a href={item.url ?? undefined} target="_blank" rel="noreferrer" className="item-detail-preview-body">
+        <p className="item-detail-preview-caption">{item.caption ?? "No caption"}</p>
+        <p className="item-detail-preview-meta">
+          {[meta, item.media_type, formatRelativeTime(item.saved_at)].filter(Boolean).join(" · ")}
+        </p>
+      </a>
+    </div>
+  );
+
+  return createPortal(
     <div className="modal-backdrop" onClick={onClose}>
       <div
-        className={`modal-dialog item-detail-dialog${youtubeEmbedUrl ? " has-video" : ""}`}
+        className="modal-dialog item-detail-dialog"
         role="dialog"
         aria-modal="true"
         aria-label="Item details"
@@ -141,146 +204,54 @@ export function ItemDetailModal({
           <X size={20} />
         </button>
 
-        <div className={`item-detail-grid${youtubeEmbedUrl ? " has-video" : ""}`}>
-          <div className="item-detail-left">
-            {isNote ? (
-              <>
+        <div className="item-detail-grid">
+          <div className="item-detail-left">{isNote ? gallery : previewCard}</div>
+
+          <div className="note-card">
+            <div className="note-card-head">
+              {isNote ? (
                 <input
-                  className="item-detail-title-input"
+                  className="note-card-title-input"
                   value={heading}
                   onChange={(e) => setHeading(e.target.value)}
                   placeholder="Untitled note"
-                  autoFocus
-                />
-                <textarea
-                  className="item-detail-description-input"
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Description…"
-                />
-              </>
-            ) : (
-              <h2 className="item-detail-title">{item.caption ?? "Untitled"}</h2>
-            )}
-            {meta && <p className="item-detail-meta">{meta}</p>}
-
-            <div className="item-detail-notes">
-              <div className="item-detail-notes-bar">
-                <div className="item-detail-tabs">
-                  <button
-                    type="button"
-                    className={mode === "edit" ? "is-active" : ""}
-                    onClick={() => setMode("edit")}
-                  >
-                    <Pencil size={14} /> Edit
-                  </button>
-                  <button
-                    type="button"
-                    className={mode === "preview" ? "is-active" : ""}
-                    onClick={() => setMode("preview")}
-                  >
-                    <Eye size={14} /> Preview
-                  </button>
-                </div>
-                <button
-                  type="button"
-                  className="item-detail-export"
-                  onClick={exportMd}
-                  title="Export notes as .md"
-                >
-                  <Download size={14} /> .md
-                </button>
-              </div>
-
-              {mode === "edit" ? (
-                <textarea
-                  className="item-detail-editor"
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Write notes in markdown…"
-                  autoFocus
                 />
               ) : (
-                <div className="item-detail-preview markdown-body">
-                  {notes.trim() ? (
-                    <ReactMarkdown remarkPlugins={[remarkGfm]}>{notes}</ReactMarkdown>
-                  ) : (
-                    <p className="item-detail-empty">Nothing to preview yet.</p>
-                  )}
-                </div>
+                <span className="note-card-label">Notes</span>
               )}
+              <button
+                type="button"
+                className="note-tool"
+                onClick={exportMd}
+                title="Export notes as .md"
+                aria-label="Export notes as .md"
+              >
+                <Download size={15} />
+              </button>
             </div>
-          </div>
-
-          <div className="item-detail-right">
-            {isNote ? (
-              <div className="item-detail-gallery">
-                <div className="item-detail-gallery-grid">
-                  {(item.images ?? []).map((img) => (
-                    <div key={img.id} className="item-detail-gallery-item">
-                      <ThumbImage src={img.path} alt="Note image" />
-                      <button
-                        type="button"
-                        className="item-detail-gallery-remove"
-                        aria-label="Remove image"
-                        onClick={() => onDeleteImage?.(img.id)}
-                      >
-                        <X size={12} />
-                      </button>
-                    </div>
-                  ))}
-                  <button
-                    type="button"
-                    className="item-detail-gallery-add"
-                    disabled={uploadingImages}
-                    onClick={() => galleryInputRef.current?.click()}
-                  >
-                    <ImagePlus size={20} />
-                    <span>{uploadingImages ? "Uploading…" : "Add images"}</span>
-                  </button>
-                </div>
-                <input
-                  ref={galleryInputRef}
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  hidden
-                  onChange={handleGalleryFiles}
-                />
-              </div>
-            ) : (
-              <div className="item-detail-preview-card">
-                <div className="item-detail-thumb">
-                  {youtubeEmbedUrl ? (
-                    <iframe
-                      className="item-detail-youtube"
-                      src={youtubeEmbedUrl}
-                      title={item.caption ?? "YouTube video player"}
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                      referrerPolicy="strict-origin-when-cross-origin"
-                      allowFullScreen
-                    />
-                  ) : (
-                    <a href={item.url ?? undefined} target="_blank" rel="noreferrer" className="item-detail-thumb-link">
-                      <ThumbImage src={item.thumbnail} alt={item.caption ?? `${item.platform} preview`} />
-                      <span className="item-detail-open">
-                        <ExternalLink size={14} /> Open link
-                      </span>
-                    </a>
-                  )}
-                  <PlatformBadge platform={item.platform} url={item.url ?? ""} />
-                </div>
-                <a href={item.url ?? undefined} target="_blank" rel="noreferrer" className="item-detail-preview-body">
-                  <p className="item-detail-preview-caption">{item.caption ?? "No caption"}</p>
-                  <p className="item-detail-preview-meta">
-                    {item.media_type} · {formatRelativeTime(item.saved_at)}
-                  </p>
-                </a>
-              </div>
+            {isNote && (
+              <textarea
+                className="note-card-description-input"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Description…"
+              />
+            )}
+            <NoteEditor value={notes} onChange={setNotes} placeholder="Write notes…" autoFocus={!isNote} />
+            {confirm && (
+              <button
+                type="button"
+                className="note-card-confirm"
+                disabled={confirm.pending}
+                onClick={() => confirm.onConfirm(notes)}
+              >
+                {confirm.pending ? "Moving…" : `Move to ${confirm.label}`}
+              </button>
             )}
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

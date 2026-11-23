@@ -1,5 +1,6 @@
 import type { HTMLAttributes } from "react";
 import type { Space } from "../../../types";
+import type { MoveTarget } from "../../../components/MoveSubmenuItem";
 import { SubSpaceCard } from "./SubSpaceCard";
 import "./SubSpaceGrid.css";
 
@@ -7,11 +8,21 @@ interface SubSpaceGridProps {
   subSpaces: Space[];
   onRename: (subSpace: Space) => void;
   onDelete: (subSpace: Space) => void;
+  moveTargets?: MoveTarget[];
+  onMove?: (subSpace: Space, targetId: string) => void;
   getDragProps: (id: string) => HTMLAttributes<HTMLDivElement>;
   draggingId: string | null;
 }
 
-export function SubSpaceGrid({ subSpaces, onRename, onDelete, getDragProps, draggingId }: SubSpaceGridProps) {
+export function SubSpaceGrid({
+  subSpaces,
+  onRename,
+  onDelete,
+  moveTargets,
+  onMove,
+  getDragProps,
+  draggingId,
+}: SubSpaceGridProps) {
   if (subSpaces.length === 0) return null;
 
   return (
@@ -24,7 +35,13 @@ export function SubSpaceGrid({ subSpaces, onRename, onDelete, getDragProps, drag
             className={`sortable-item${draggingId === sub.id ? " is-dragging" : ""}`}
             {...getDragProps(sub.id)}
           >
-            <SubSpaceCard subSpace={sub} onRename={() => onRename(sub)} onDelete={() => onDelete(sub)} />
+            <SubSpaceCard
+              subSpace={sub}
+              onRename={() => onRename(sub)}
+              onDelete={() => onDelete(sub)}
+              moveTargets={moveTargets}
+              onMove={onMove ? (targetId) => onMove(sub, targetId) : undefined}
+            />
           </div>
         ))}
       </div>

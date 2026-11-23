@@ -28,6 +28,19 @@ function parseColor(value: string | null | undefined): string | null {
   return parts.join(",");
 }
 
+const VALID_PATTERNS = new Set(["grain", "dots", "lines", "grid"]);
+
+// Optional texture overlay for a card's color — kept separate from `color`
+// (rather than folded into that string) so the two can be validated and
+// cleared independently.
+function parsePattern(value: string | null | undefined): string | null {
+  if (value === undefined || value === null || value === "") return null;
+  if (!VALID_PATTERNS.has(value)) {
+    throw new ApiError(400, "invalid_pattern", `pattern must be one of: ${[...VALID_PATTERNS].join(", ")}`);
+  }
+  return value;
+}
+
 // Human-readable "Parent > Child" path for a space, or null if spaceId is null/unresolved.
 export function getSpacePath(spaceId: string | null): string | null {
   if (!spaceId) return null;
@@ -54,13 +67,14 @@ export function findOrCreateSpaceByName(name: string): Space {
     description: null,
     parent_space_id: null,
     color: null,
+    pattern: null,
     sort_order: null,
     created_at: now,
     updated_at: now,
   };
   db.prepare(
-    `INSERT INTO spaces (id, name, emoji, description, parent_space_id, color, sort_order, created_at, updated_at)
-     VALUES (@id, @name, @emoji, @description, @parent_space_id, @color, @sort_order, @created_at, @updated_at)`,
+    `INSERT INTO spaces (id, name, emoji, description, parent_space_id, color, pattern, sort_order, created_at, updated_at)
+     VALUES (@id, @name, @emoji, @description, @parent_space_id, @color, @pattern, @sort_order, @created_at, @updated_at)`,
   ).run(space);
   return space;
 }
@@ -103,6 +117,7 @@ spaces.post("/", async (c) => {
     description?: string;
     parent_space_id?: string;
     color?: string | null;
+    pattern?: string | null;
   }>();
 
   if (!body.name || !body.name.trim()) {
@@ -143,14 +158,15 @@ spaces.post("/", async (c) => {
     description: body.description ?? null,
     parent_space_id: parentSpaceId,
     color: parseColor(body.color),
+    pattern: parsePattern(body.pattern),
     sort_order: null,
     created_at: now,
     updated_at: now,
   };
 
   db.prepare(
-    `INSERT INTO spaces (id, name, emoji, description, parent_space_id, color, sort_order, created_at, updated_at)
-     VALUES (@id, @name, @emoji, @description, @parent_space_id, @color, @sort_order, @created_at, @updated_at)`,
+    `INSERT INTO spaces (id, name, emoji, description, parent_space_id, color, pattern, sort_order, created_at, updated_at)
+     VALUES (@id, @name, @emoji, @description, @parent_space_id, @color, @pattern, @sort_order, @created_at, @updated_at)`,
   ).run(space);
 
   return c.json(space, 201);
@@ -158,34 +174,70 @@ spaces.post("/", async (c) => {
 
 spaces.patch("/:id", async (c) => {
   const id = c.req.param("id");
-  const body = await c.req.json<{ name?: string; emoji?: string; description?: string; color?: string | null }>();
+  const body = await c.req.json<{
+    name?: string;
+    emoji?: string;
+    description?: string;
+    color?: string | null;
+    pattern?: string | null;
+    parent_space_id?: string | null;
+  }>();
 
   const existing = db.prepare("SELECT * FROM spaces WHERE id = ?").get(id) as Space | undefined;
   if (!existing) {
     throw new ApiError(404, "not_found", "Space not found");
   }
 
+  let parentSpaceId = existing.parent_space_id;
+  if (body.parent_space_id !== undefined) {
+    if (body.parent_space_id === id) {
+      throw new ApiError(400, "invalid_parent_space_id", "A space cannot be its own parent");
+    }
+    if (body.parent_space_id) {
+      const parent = db.prepare("SELECT id, parent_space_id FROM spaces WHERE id = ?").get(body.parent_space_id) as
+        | { id: string; parent_space_id: string | null }
+        | undefined;
+      if (!parent) {
+        throw new ApiError(400, "invalid_parent_space_id", "parent_space_id does not reference an existing space");
+      }
+      if (parent.parent_space_id !== null) {
+        throw new ApiError(400, "nesting_too_deep", "Sub-spaces cannot have their own sub-spaces");
+      }
+      const hasChildren = db.prepare("SELECT id FROM spaces WHERE parent_space_id = ? LIMIT 1").get(id);
+      if (hasChildren) {
+        throw new ApiError(400, "nesting_too_deep", "A space with its own sub-spaces can't become a sub-space");
+      }
+      parentSpaceId = parent.id;
+    } else {
+      parentSpaceId = null;
+    }
+  }
+
   const trimmedName = body.name?.trim();
-  if (trimmedName && trimmedName !== existing.name) {
+  const finalName = trimmedName || existing.name;
+  if (trimmedName !== existing.name || parentSpaceId !== existing.parent_space_id) {
     const nameTaken = db
       .prepare("SELECT id FROM spaces WHERE name = ? AND id != ? AND COALESCE(parent_space_id, '') = COALESCE(?, '')")
-      .get(trimmedName, id, existing.parent_space_id);
+      .get(finalName, id, parentSpaceId);
     if (nameTaken) {
-      throw new ApiError(409, "duplicate_name", `A space named "${body.name}" already exists`);
+      throw new ApiError(409, "duplicate_name", `A space named "${finalName}" already exists`);
     }
   }
 
   const updated: Space = {
     ...existing,
-    name: trimmedName || existing.name,
+    name: finalName,
     emoji: body.emoji !== undefined ? body.emoji : existing.emoji,
     description: body.description !== undefined ? body.description : existing.description,
     color: body.color !== undefined ? parseColor(body.color) : existing.color,
+    pattern: body.pattern !== undefined ? parsePattern(body.pattern) : existing.pattern,
+    parent_space_id: parentSpaceId,
     updated_at: new Date().toISOString(),
   };
 
   db.prepare(
-    `UPDATE spaces SET name = @name, emoji = @emoji, description = @description, color = @color, updated_at = @updated_at
+    `UPDATE spaces SET name = @name, emoji = @emoji, description = @description, color = @color, pattern = @pattern,
+       parent_space_id = @parent_space_id, updated_at = @updated_at
      WHERE id = @id`,
   ).run(updated);
 

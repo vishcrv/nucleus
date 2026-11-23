@@ -5,6 +5,8 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   plugins: [react()],
   server: {
+    port: 48213,
+    strictPort: true,
     allowedHosts: ['nucleus.local'],
   },
 })

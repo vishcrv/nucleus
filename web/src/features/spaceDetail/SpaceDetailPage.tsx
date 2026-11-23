@@ -1,18 +1,16 @@
 import { useMemo, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Layers, Plus } from "lucide-react";
 import { api } from "../../lib/api";
 import { optimisticList } from "../../lib/optimistic";
 import { buildSpaceMoveTargets } from "../../lib/moveTargets";
-import { useTransitionNavigate } from "../../lib/routeTransition";
 import { useDragReorder } from "../../lib/useDragReorder";
 import { SortDropdown } from "../../components/SortDropdown";
 import type { Folder, Item, Space } from "../../types";
 import { ItemGrid } from "../items/components/ItemGrid";
 import { EditItemModal } from "../items/components/EditItemModal";
 import { ItemDetailModal } from "../items/components/ItemDetailModal";
-import { MoveToModal } from "../items/components/MoveToModal";
 import { AddModal } from "../items/components/AddModal";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { EmptyItems } from "../items/components/EmptyItems";
@@ -33,20 +31,20 @@ const ITEM_SORT_OPTIONS: { value: ItemSortOption; label: string }[] = [
 
 export function SpaceDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const navigate = useTransitionNavigate();
+  const rawNavigate = useNavigate();
   const queryClient = useQueryClient();
+  const [searchParams] = useSearchParams();
 
   const [showArchived, setShowArchived] = useState(false);
-  const [sort, setSort] = useState<ItemSortOption>("last_updated");
+  const [sort, setSort] = useState<ItemSortOption>("custom");
   const [groupedByFolder, setGroupedByFolder] = useState(false);
   const [editing, setEditing] = useState<Item | null>(null);
   const [detail, setDetail] = useState<Item | null>(null);
-  const [moving, setMoving] = useState<Item | null>(null);
   const [adding, setAdding] = useState(false);
   const [deleting, setDeleting] = useState<Item | null>(null);
 
-  const [activeFolderId, setActiveFolderId] = useState<string | "all">("all");
-  const [movingToFolder, setMovingToFolder] = useState<Item | null>(null);
+  // Deep-link from the graph view (?folder=<id>) opens straight into that folder.
+  const [activeFolderId, setActiveFolderId] = useState<string | "all">(() => searchParams.get("folder") ?? "all");
   const [creatingFolder, setCreatingFolder] = useState(false);
   const [editingFolder, setEditingFolder] = useState<Folder | null>(null);
   const [deletingFolder, setDeletingFolder] = useState<Folder | null>(null);
@@ -96,10 +94,35 @@ export function SpaceDetailPage() {
     .filter((s): s is Space => s !== undefined);
 
   const moveTargets = useMemo(() => buildSpaceMoveTargets(spaces), [spaces]);
+  const moveToFolderTargets = useMemo(
+    () => [{ id: "__none__", name: "No folder" }, ...(folders ?? [])],
+    [folders],
+  );
+
+  // Other top-level spaces this sub-space could be re-parented under, plus an
+  // option to promote it back to top-level.
+  const subSpaceMoveTargets = useMemo(
+    () => [
+      { id: "__top__", name: "Top-level (no parent)" },
+      ...(spaces ?? []).filter((s) => !s.parent_space_id && s.id !== id),
+    ],
+    [spaces, id],
+  );
+
+  const moveSubSpaceMutation = useMutation({
+    mutationFn: ({ subSpaceId, parentSpaceId }: { subSpaceId: string; parentSpaceId: string | null }) =>
+      api.updateSpace(subSpaceId, { parent_space_id: parentSpaceId }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["spaces"] }),
+  });
 
   const createSubSpaceMutation = useMutation({
-    mutationFn: (data: { name: string; description: string; parent_space_id?: string; color?: string | null }) =>
-      api.createSpace(data),
+    mutationFn: (data: {
+      name: string;
+      description: string;
+      parent_space_id?: string;
+      color?: string | null;
+      pattern?: string | null;
+    }) => api.createSpace(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["spaces"] });
       setCreatingSubSpace(false);
@@ -112,7 +135,7 @@ export function SpaceDetailPage() {
       data,
     }: {
       id: string;
-      data: { name: string; description: string; color?: string | null };
+      data: { name: string; description: string; color?: string | null; pattern?: string | null };
     }) => api.updateSpace(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["spaces"] });
@@ -204,7 +227,6 @@ export function SpaceDetailPage() {
       ({ id }) => (list) => list.filter((i) => i.id !== id),
       [["spaces"]],
     ),
-    onSuccess: () => setMoving(null),
   });
 
   // Optimistic: flip folder_id in place so the item leaves the active folder view immediately.
@@ -216,7 +238,6 @@ export function SpaceDetailPage() {
       ["items"],
       ({ id, folderId }) => (list) => list.map((i) => (i.id === id ? { ...i, folder_id: folderId } : i)),
     ),
-    onSuccess: () => setMovingToFolder(null),
   });
 
   const addMutation = useMutation({
@@ -289,6 +310,20 @@ export function SpaceDetailPage() {
       invalidate();
       setDeletingFolder(null);
       setActiveFolderId((current) => (current === deletingFolder?.id ? "all" : current));
+    },
+  });
+
+  // Moving a folder takes its items with it (they carry their own space_id,
+  // handled server-side) — so both the folder list and the item list need
+  // to refresh, plus the cross-space folder cache the home search bar uses.
+  const moveFolderMutation = useMutation({
+    mutationFn: ({ folderId, spaceId }: { folderId: string; spaceId: string }) =>
+      api.updateFolder(folderId, { space_id: spaceId }),
+    onSuccess: (_, { folderId }) => {
+      invalidateFolders();
+      invalidate();
+      queryClient.invalidateQueries({ queryKey: ["folders", "all"] });
+      setActiveFolderId((current) => (current === folderId ? "all" : current));
     },
   });
 
@@ -376,9 +411,15 @@ export function SpaceDetailPage() {
           className="space-detail-title-link"
           role="button"
           tabIndex={0}
-          onClick={() => navigate("/")}
+          onClick={() => {
+            document.documentElement.dataset.direction = "back";
+            rawNavigate(-1);
+          }}
           onKeyDown={(e) => {
-            if (e.key === "Enter") navigate("/");
+            if (e.key === "Enter") {
+              document.documentElement.dataset.direction = "back";
+              rawNavigate(-1);
+            }
           }}
         >
           {space?.name ?? "Space"}
@@ -438,6 +479,13 @@ export function SpaceDetailPage() {
           subSpaces={orderedSubSpaces}
           onRename={setEditingSubSpace}
           onDelete={setDeletingSubSpace}
+          moveTargets={subSpaceMoveTargets}
+          onMove={(subSpace, targetId) =>
+            moveSubSpaceMutation.mutate({
+              subSpaceId: subSpace.id,
+              parentSpaceId: targetId === "__top__" ? null : targetId,
+            })
+          }
           getDragProps={getSubSpaceDragProps}
           draggingId={draggingSubSpaceId}
         />
@@ -451,6 +499,9 @@ export function SpaceDetailPage() {
         onCreate={() => setCreatingFolder(true)}
         onRename={setEditingFolder}
         onDelete={setDeletingFolder}
+        moveTargets={moveTargets}
+        currentSpaceId={id}
+        onMove={(folder, spaceId) => moveFolderMutation.mutate({ folderId: folder.id, spaceId })}
       />
 
       {isLoading && <p className="space-detail-status">Loading…</p>}
@@ -476,8 +527,12 @@ export function SpaceDetailPage() {
           items={orderedShown}
           onOpen={setDetail}
           onEdit={setEditing}
-          onMove={setMoving}
-          onMoveToFolder={setMovingToFolder}
+          moveTargets={moveTargets}
+          onMoveToSpace={(item, spaceId) => moveMutation.mutate({ id: item.id, spaceId })}
+          moveToFolderTargets={moveToFolderTargets}
+          onMoveToFolder={(item, folderId) =>
+            moveToFolderMutation.mutate({ id: item.id, folderId: folderId === "__none__" ? null : folderId })
+          }
           onArchive={handleArchive}
           onDelete={setDeleting}
           dragEnabled={isCustomSort}
@@ -495,8 +550,12 @@ export function SpaceDetailPage() {
                 items={groupItems}
                 onOpen={setDetail}
                 onEdit={setEditing}
-                onMove={setMoving}
-                onMoveToFolder={setMovingToFolder}
+                moveTargets={moveTargets}
+                onMoveToSpace={(item, spaceId) => moveMutation.mutate({ id: item.id, spaceId })}
+                moveToFolderTargets={moveToFolderTargets}
+                onMoveToFolder={(item, folderId) =>
+                  moveToFolderMutation.mutate({ id: item.id, folderId: folderId === "__none__" ? null : folderId })
+                }
                 onArchive={handleArchive}
                 onDelete={setDeleting}
               />
@@ -567,32 +626,6 @@ export function SpaceDetailPage() {
         />
       )}
 
-      {moving && (
-        <MoveToModal
-          currentTargetId={moving.space_id}
-          targets={moveTargets}
-          submitting={moveMutation.isPending}
-          onClose={() => setMoving(null)}
-          onMove={(spaceId) => moveMutation.mutate({ id: moving.id, spaceId })}
-        />
-      )}
-
-      {movingToFolder && (
-        <MoveToModal
-          title="Move to folder"
-          currentTargetId={movingToFolder.folder_id ?? "__none__"}
-          targets={[{ id: "__none__", name: "No folder" }, ...(folders ?? [])]}
-          submitting={moveToFolderMutation.isPending}
-          onClose={() => setMovingToFolder(null)}
-          onMove={(folderId) =>
-            moveToFolderMutation.mutate({
-              id: movingToFolder.id,
-              folderId: folderId === "__none__" ? null : folderId,
-            })
-          }
-        />
-      )}
-
       {(creatingFolder || editingFolder) && (
         <CreateFolderModal
           folder={editingFolder}
@@ -617,7 +650,6 @@ export function SpaceDetailPage() {
       {editing && (
         <EditItemModal
           item={editing}
-          spaces={spaces ?? []}
           submitting={updateMutation.isPending}
           error={updateMutation.isError}
           onClose={() => {

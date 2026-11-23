@@ -1,4 +1,10 @@
-import { SUBSPACE_COLOR_L, SUBSPACE_COLOR_S, subSpaceHslToCss, type SubSpaceHsl } from "../../../lib/subSpaceColor";
+import {
+  SUBSPACE_COLOR_L,
+  SUBSPACE_COLOR_S,
+  SPACE_COLOR_PRESETS,
+  subSpaceHslToCss,
+  type SubSpaceHsl,
+} from "../../../lib/subSpaceColor";
 import "./HueSlider.css";
 
 interface HueSliderProps {
@@ -26,6 +32,19 @@ export function HueSlider({ value, onChange }: HueSliderProps) {
 
   return (
     <div className="hue-slider">
+      <div className="hue-slider-presets">
+        {SPACE_COLOR_PRESETS.map((preset, i) => (
+          <button
+            key={i}
+            type="button"
+            className="hue-slider-preset"
+            style={{ background: subSpaceHslToCss(preset) }}
+            title={`H ${preset.h}° S ${preset.s}% L ${preset.l}%`}
+            onClick={() => onChange(preset)}
+          />
+        ))}
+      </div>
+
       <div className="hue-slider-row">
         <span
           className="hue-slider-swatch"

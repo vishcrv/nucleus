@@ -1,13 +1,18 @@
 import { useRef, useState } from "react";
 import { MoreVertical, Pencil, FolderInput, FolderTree, Archive, ArchiveRestore, Trash2 } from "lucide-react";
 import { useClickOutside } from "../../../lib/useClickOutside";
+import { MoveSubmenuItem, type MoveTarget } from "../../../components/MoveSubmenuItem";
 import "./ItemOverflowMenu.css";
 
 interface ItemOverflowMenuProps {
   archived: boolean;
   onEdit: () => void;
-  onMove: () => void;
-  onMoveToFolder?: () => void;
+  moveTargets: MoveTarget[];
+  currentSpaceId?: string | null;
+  onMoveToSpace: (spaceId: string) => void;
+  moveToFolderTargets?: MoveTarget[];
+  currentFolderId?: string | null;
+  onMoveToFolder?: (folderId: string) => void;
   onArchive: () => void;
   onDelete: () => void;
 }
@@ -15,7 +20,11 @@ interface ItemOverflowMenuProps {
 export function ItemOverflowMenu({
   archived,
   onEdit,
-  onMove,
+  moveTargets,
+  currentSpaceId,
+  onMoveToSpace,
+  moveToFolderTargets,
+  currentFolderId,
   onMoveToFolder,
   onArchive,
   onDelete,
@@ -58,19 +67,23 @@ export function ItemOverflowMenu({
               Edit
             </button>
           </li>
-          <li>
-            <button type="button" role="menuitem" onClick={run(onMove)}>
-              <FolderInput size={16} />
-              Move to space
-            </button>
-          </li>
-          {onMoveToFolder && (
-            <li>
-              <button type="button" role="menuitem" onClick={run(onMoveToFolder)}>
-                <FolderTree size={16} />
-                Move to folder
-              </button>
-            </li>
+          <MoveSubmenuItem
+            icon={<FolderInput size={16} />}
+            label="Move to space"
+            targets={moveTargets}
+            currentTargetId={currentSpaceId}
+            onSelect={onMoveToSpace}
+            onDone={() => setOpen(false)}
+          />
+          {onMoveToFolder && moveToFolderTargets && (
+            <MoveSubmenuItem
+              icon={<FolderTree size={16} />}
+              label="Move to folder"
+              targets={moveToFolderTargets}
+              currentTargetId={currentFolderId}
+              onSelect={onMoveToFolder}
+              onDone={() => setOpen(false)}
+            />
           )}
           <li>
             <button type="button" role="menuitem" onClick={run(onArchive)}>

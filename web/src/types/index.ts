@@ -9,6 +9,7 @@ export interface Space {
   updated_at?: string;
   parent_space_id?: string | null;
   color?: string | null;
+  pattern?: string | null;
   sort_order?: number | null;
 }
 

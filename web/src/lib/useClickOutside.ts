@@ -4,7 +4,12 @@ export function useClickOutside(ref: RefObject<HTMLElement | null>, onOutside: (
   useEffect(() => {
     if (!enabled) return;
     function handleClickOutside(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) {
+      const target = e.target as HTMLElement;
+      // A move-submenu's flyout panel is portaled to document.body, so it
+      // isn't a DOM descendant of `ref` even though it's visually part of
+      // this menu — don't treat clicks inside it as "outside".
+      if (target.closest?.(".move-submenu-panel")) return;
+      if (ref.current && !ref.current.contains(target)) {
         onOutside();
       }
     }

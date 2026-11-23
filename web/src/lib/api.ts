@@ -28,10 +28,13 @@ export const api = {
     description?: string;
     parent_space_id?: string;
     color?: string | null;
+    pattern?: string | null;
   }) => request<Space>("/api/spaces", { method: "POST", body: JSON.stringify(data) }),
 
-  updateSpace: (id: string, data: Partial<Pick<Space, "name" | "emoji" | "description" | "color">>) =>
-    request<Space>(`/api/spaces/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
+  updateSpace: (
+    id: string,
+    data: Partial<Pick<Space, "name" | "emoji" | "description" | "color" | "pattern">> & { parent_space_id?: string | null },
+  ) => request<Space>(`/api/spaces/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
 
   deleteSpace: (id: string) => request<void>(`/api/spaces/${id}`, { method: "DELETE" }),
 
@@ -40,10 +43,12 @@ export const api = {
 
   getFolders: (spaceId: string) => request<Folder[]>(`/api/folders?space_id=${spaceId}`),
 
+  getAllFolders: () => request<Folder[]>("/api/folders"),
+
   createFolder: (data: { space_id: string; name: string; description?: string }) =>
     request<Folder>("/api/folders", { method: "POST", body: JSON.stringify(data) }),
 
-  updateFolder: (id: string, data: { name?: string; description?: string }) =>
+  updateFolder: (id: string, data: { name?: string; description?: string; space_id?: string }) =>
     request<Folder>(`/api/folders/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
 
   deleteFolder: (id: string) => request<void>(`/api/folders/${id}`, { method: "DELETE" }),
@@ -139,14 +144,6 @@ export const api = {
   ) => request<Skill>(`/api/skills/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
 
   deleteSkill: (id: string) => request<void>(`/api/skills/${id}`, { method: "DELETE" }),
-
-  getAutoMode: () => request<{ value: boolean }>("/api/settings/auto_mode"),
-
-  setAutoMode: (value: boolean) =>
-    request<{ value: boolean }>("/api/settings/auto_mode", {
-      method: "PATCH",
-      body: JSON.stringify({ value }),
-    }),
 
   getSetting: <T>(key: string) => request<{ value: T | null }>(`/api/settings/${key}`),
 

@@ -11,7 +11,7 @@ import { save } from "./routes/save.js";
 import { settings } from "./routes/settings.js";
 import { skills } from "./routes/skills.js";
 
-for (const key of ["API_KEY", "MODEL", "API_URL", "APIFY_API_TOKEN"]) {
+for (const key of ["APIFY_API_TOKEN"]) {
   if (!process.env[key]) {
     console.error(`Missing required env var ${key}. Set it in backend/.env before starting.`);
     process.exit(1);
@@ -25,7 +25,7 @@ const app = new Hono();
 app.use(
   "*",
   cors({
-    origin: (process.env.CORS_ORIGIN ?? "http://localhost:5173").split(","),
+    origin: (process.env.CORS_ORIGIN ?? "http://localhost:48213").split(","),
   }),
 );
 
