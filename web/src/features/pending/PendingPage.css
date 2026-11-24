@@ -31,6 +31,31 @@
   margin-bottom: 8px;
 }
 
+.pending-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pending-play {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 1px solid var(--nc-glass-border);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--nc-text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--nc-transition-fast);
+}
+
+.pending-play:hover {
+  background: var(--nc-hover);
+}
+
 .pending-header h1 {
   margin: 0;
   font-size: 36px;

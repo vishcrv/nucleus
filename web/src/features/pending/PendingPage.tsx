@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Inbox } from "lucide-react";
+import { ArrowLeft, Inbox, Play } from "lucide-react";
 import { api } from "../../lib/api";
 import { optimisticList } from "../../lib/optimistic";
 import { useTransitionLinkProps } from "../../lib/routeTransition";
@@ -130,7 +130,16 @@ export function PendingPage() {
         <div className="pending-header-row">
           <h1>Pending</h1>
           {items && items.length > 0 && (
-            <SortDropdown value={sort} options={SORT_OPTIONS} onChange={setSort} />
+            <div className="pending-header-actions">
+              <button
+                type="button"
+                className="pending-play"
+                onClick={() => setBatch(orderedItems.map((i) => i.id))}
+              >
+                <Play size={14} /> Sort all
+              </button>
+              <SortDropdown value={sort} options={SORT_OPTIONS} onChange={setSort} />
+            </div>
           )}
         </div>
         {items && <p className="pending-count">{items.length} item{items.length === 1 ? "" : "s"} awaiting a space</p>}

@@ -116,18 +116,25 @@ export function SpaceOrbitPicker({ spaces, submitting, onPick }: SpaceOrbitPicke
     setStack((s) => s.slice(0, -1));
   }
 
-  function handleWheel(e: React.WheelEvent) {
-    if (count === 0) return;
-    e.preventDefault();
-    wheelAccum.current += e.deltaY;
-    if (wheelAccum.current >= WHEEL_STEP_THRESHOLD) {
-      setHighlight((h) => (h + 1) % count);
-      wheelAccum.current = 0;
-    } else if (wheelAccum.current <= -WHEEL_STEP_THRESHOLD) {
-      setHighlight((h) => (h - 1 + count) % count);
-      wheelAccum.current = 0;
+  // Native, non-passive listener: React's onWheel is passive, so its
+  // preventDefault() is ignored and the wheel would scroll the page behind.
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage || count === 0) return;
+    function onWheel(e: WheelEvent) {
+      e.preventDefault();
+      wheelAccum.current += e.deltaY;
+      if (wheelAccum.current >= WHEEL_STEP_THRESHOLD) {
+        setHighlight((h) => (h + 1) % count);
+        wheelAccum.current = 0;
+      } else if (wheelAccum.current <= -WHEEL_STEP_THRESHOLD) {
+        setHighlight((h) => (h - 1 + count) % count);
+        wheelAccum.current = 0;
+      }
     }
-  }
+    stage.addEventListener("wheel", onWheel, { passive: false });
+    return () => stage.removeEventListener("wheel", onWheel);
+  }, [count]);
 
   function handleKeyDown(e: React.KeyboardEvent) {
     if (e.key === "Enter" && nodes[highlight]) {
@@ -161,7 +168,6 @@ export function SpaceOrbitPicker({ spaces, submitting, onPick }: SpaceOrbitPicke
       <div
         className="space-orbit-stage"
         ref={stageRef}
-        onWheel={handleWheel}
         onClick={handleStageClick}
         tabIndex={0}
         onKeyDown={handleKeyDown}

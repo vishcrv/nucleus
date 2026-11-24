@@ -1,8 +1,9 @@
 import { useState } from "react";
+import { Trash2 } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../../lib/api";
 import type { Item } from "../../../types";
-import { ThumbImage } from "../../items/components/ThumbImage";
+import { ItemPlayer } from "../../items/components/ItemPlayer";
 import { ItemDetailModal } from "../../items/components/ItemDetailModal";
 import { ResolveSpaceControls, type ResolveAction } from "../../items/components/ResolveSpaceControls";
 import "./ResolveSpaceModal.css";
@@ -33,6 +34,17 @@ export function ResolveSpaceModal({ item, onClose, onResolved }: ResolveSpaceMod
     },
   });
 
+  // Drop the link entirely (bin button) and move on to the next one.
+  const discard = useMutation({
+    mutationFn: () => api.deleteItem(item.id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["items"] });
+      queryClient.invalidateQueries({ queryKey: ["spaces"] });
+      (onResolved ?? onClose)();
+    },
+  });
+  const busy = resolve.isPending || discard.isPending;
+
   function targetLabel(body: ResolveAction) {
     if (body.action === "custom") return body.spaceName;
     if (body.action === "accept") return item.suggested_space ?? "suggested space";
@@ -49,10 +61,12 @@ export function ResolveSpaceModal({ item, onClose, onResolved }: ResolveSpaceMod
         item={item}
         onClose={() => setChosen(null)}
         onSaveNotes={() => {}}
+        onSaveNoteFields={(data) => api.updateItem(item.id, data)}
         confirm={{
           label: targetLabel(chosen),
-          pending: resolve.isPending,
+          pending: busy,
           onConfirm: (notes) => resolve.mutate({ body: chosen, notes }),
+          onDiscard: () => discard.mutate(),
         }}
       />
     );
@@ -62,24 +76,22 @@ export function ResolveSpaceModal({ item, onClose, onResolved }: ResolveSpaceMod
     <ResolveSpaceControls
       suggestedSpace={item.suggested_space}
       spaces={spaces ?? []}
-      disabled={resolve.isPending}
+      disabled={busy}
       onResolve={setChosen}
       showDecline={false}
       autoOpenPicker
       onPickerClose={onClose}
-      overlayPreview={
-        <div className="resolve-modal-preview">
-          <div className="resolve-modal-thumb">
-            <ThumbImage
-              src={item.thumbnail}
-              alt={item.caption ? item.caption.slice(0, 80) : `${item.platform} preview`}
-            />
-          </div>
-          <p className="resolve-modal-caption">{item.caption ?? "No caption"}</p>
-        </div>
-      }
+      overlayPlayer={<ItemPlayer item={item} />}
+      overlayPreview={<p className="resolve-modal-caption">{item.caption ?? "No caption"}</p>}
       overlayFooter={
-        resolve.isError && <p className="modal-error">Couldn't save that. Is the backend running?</p>
+        <>
+          <button type="button" className="resolve-custom-toggle" disabled={busy} onClick={() => discard.mutate()}>
+            <Trash2 size={14} /> Discard link
+          </button>
+          {(resolve.isError || discard.isError) && (
+            <p className="modal-error">Couldn't save that. Is the backend running?</p>
+          )}
+        </>
       }
     />
   );

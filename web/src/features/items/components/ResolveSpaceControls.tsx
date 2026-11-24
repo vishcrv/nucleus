@@ -21,6 +21,8 @@ interface ResolveSpaceControlsProps {
   autoOpenPicker?: boolean;
   /** Extra content shown above the wheel in the overlay (e.g. an item preview). */
   overlayPreview?: ReactNode;
+  /** Media player shown left of the wheel in the overlay, so the link can be watched before picking a space. */
+  overlayPlayer?: ReactNode;
   /** Extra content shown below the wheel in the overlay (e.g. a skip action, an error message) — rendered after the "Custom" control. */
   overlayFooter?: ReactNode;
   /** Overrides the overlay's close behavior (defaults to just closing the picker) — the add-link flow wants closing the wheel to dismiss the whole resolve step instead. */
@@ -35,6 +37,7 @@ export function ResolveSpaceControls({
   showDecline = true,
   autoOpenPicker = false,
   overlayPreview,
+  overlayPlayer,
   overlayFooter,
   onPickerClose,
 }: ResolveSpaceControlsProps) {
@@ -135,6 +138,7 @@ export function ResolveSpaceControls({
             if (!autoOpenPicker) setPickerOpen(false);
           }}
           onClose={closePicker}
+          player={autoOpenPicker ? overlayPlayer : undefined}
           preview={
             autoOpenPicker ? (
               <>
