@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { X, Download, ExternalLink, ImagePlus } from "lucide-react";
+import { X, Download, ImagePlus, Trash2 } from "lucide-react";
 import type { Item } from "../../../types";
-import { PlatformBadge } from "./PlatformBadge";
+import { ItemPlayer } from "./ItemPlayer";
 import { ThumbImage } from "./ThumbImage";
 import { NoteEditor } from "./NoteEditor";
 import { formatRelativeTime } from "../../../lib/relativeTime";
-import { getYoutubeEmbedUrl } from "../../../lib/youtube";
 import { useEscapeKey } from "../../../lib/useEscapeKey";
 import "./ItemDetailModal.css";
 
@@ -19,7 +18,7 @@ interface ItemDetailModalProps {
   onDeleteImage?: (imageId: string) => void;
   uploadingImages?: boolean;
   /** Sorting flow: shows a confirm button that files the item (notes optional). */
-  confirm?: { label: string; pending?: boolean; onConfirm: (notes: string) => void };
+  confirm?: { label: string; pending?: boolean; onConfirm: (notes: string) => void; onDiscard?: () => void };
 }
 
 export function ItemDetailModal({
@@ -66,7 +65,7 @@ export function ItemDetailModal({
     [],
   );
 
-  // Note cards: heading + description are edited inline, debounced the same way as notes.
+  // Title (and a note's description) are edited inline, debounced the same way as notes.
   const savedNoteFieldsRef = useRef({ heading: item.caption ?? "", description: item.description ?? "" });
   const noteFieldsRef = useRef({ heading, description });
   noteFieldsRef.current = { heading, description };
@@ -74,7 +73,6 @@ export function ItemDetailModal({
   saveNoteFieldsRef.current = onSaveNoteFields;
 
   useEffect(() => {
-    if (!isNote) return;
     const current = { heading, description };
     if (
       current.heading === savedNoteFieldsRef.current.heading &&
@@ -87,15 +85,14 @@ export function ItemDetailModal({
       saveNoteFieldsRef.current?.({ caption: current.heading, description: current.description });
     }, 600);
     return () => clearTimeout(t);
-  }, [heading, description, isNote]);
+  }, [heading, description]);
 
   useEffect(
     () => () => {
       const current = noteFieldsRef.current;
       if (
-        isNote &&
-        (current.heading !== savedNoteFieldsRef.current.heading ||
-          current.description !== savedNoteFieldsRef.current.description)
+        current.heading !== savedNoteFieldsRef.current.heading ||
+        current.description !== savedNoteFieldsRef.current.description
       ) {
         saveNoteFieldsRef.current?.({ caption: current.heading, description: current.description });
       }
@@ -126,9 +123,6 @@ export function ItemDetailModal({
     URL.revokeObjectURL(url);
   }
 
-  const youtubeEmbedUrl =
-    item.url && item.platform.toLowerCase() === "youtube" ? getYoutubeEmbedUrl(item.url) : null;
-  const meta = isNote ? "" : [item.platform, item.author].filter(Boolean).join(" · ");
 
   const gallery = (
     <div className="item-detail-gallery">
@@ -162,32 +156,24 @@ export function ItemDetailModal({
 
   const previewCard = (
     <div className="item-detail-preview-card">
-      <div className={`item-detail-thumb${youtubeEmbedUrl ? " is-video" : ""}`}>
-        {youtubeEmbedUrl ? (
-          <iframe
-            className="item-detail-youtube"
-            src={youtubeEmbedUrl}
-            title={item.caption ?? "YouTube video player"}
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-            referrerPolicy="strict-origin-when-cross-origin"
-            allowFullScreen
-          />
-        ) : (
-          <a href={item.url ?? undefined} target="_blank" rel="noreferrer" className="item-detail-thumb-link">
-            <ThumbImage src={item.thumbnail} alt={item.caption ?? `${item.platform} preview`} />
-            <span className="item-detail-open">
-              <ExternalLink size={14} /> Open link
-            </span>
-          </a>
-        )}
-        <PlatformBadge platform={item.platform} url={item.url ?? ""} />
-      </div>
-      <a href={item.url ?? undefined} target="_blank" rel="noreferrer" className="item-detail-preview-body">
-        <p className="item-detail-preview-caption">{item.caption ?? "No caption"}</p>
-        <p className="item-detail-preview-meta">
-          {[meta, item.media_type, formatRelativeTime(item.saved_at)].filter(Boolean).join(" · ")}
+      <ItemPlayer item={item} />
+      <div className="item-detail-info">
+        <textarea
+          className="item-detail-title"
+          rows={1}
+          value={heading}
+          onChange={(e) => setHeading(e.target.value.replace(/[\r\n]+/g, " "))}
+          placeholder="Untitled"
+          aria-label="Title"
+          spellCheck={false}
+        />
+        <p className="item-detail-meta">
+          {[item.platform, item.author, item.media_type, formatRelativeTime(item.saved_at)]
+            .filter(Boolean)
+            .join(" · ")}
         </p>
-      </a>
+        {item.description && <p className="item-detail-desc">{item.description}</p>}
+      </div>
     </div>
   );
 
@@ -205,7 +191,7 @@ export function ItemDetailModal({
         </button>
 
         <div className="item-detail-grid">
-          <div className="item-detail-left">{isNote ? gallery : previewCard}</div>
+          <div className={`item-detail-left${isNote ? "" : " is-link"}`}>{isNote ? gallery : previewCard}</div>
 
           <div className="note-card">
             <div className="note-card-head">
@@ -239,14 +225,28 @@ export function ItemDetailModal({
             )}
             <NoteEditor value={notes} onChange={setNotes} placeholder="Write notes…" autoFocus={!isNote} />
             {confirm && (
-              <button
-                type="button"
-                className="note-card-confirm"
-                disabled={confirm.pending}
-                onClick={() => confirm.onConfirm(notes)}
-              >
-                {confirm.pending ? "Moving…" : `Move to ${confirm.label}`}
-              </button>
+              <div className="note-card-actions">
+                {confirm.onDiscard && (
+                  <button
+                    type="button"
+                    className="note-tool note-card-discard"
+                    disabled={confirm.pending}
+                    onClick={confirm.onDiscard}
+                    title="Discard this link"
+                    aria-label="Discard this link"
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="note-card-confirm"
+                  disabled={confirm.pending}
+                  onClick={() => confirm.onConfirm(notes)}
+                >
+                  {confirm.pending ? "Moving…" : `Move to ${confirm.label}`}
+                </button>
+              </div>
             )}
           </div>
         </div>

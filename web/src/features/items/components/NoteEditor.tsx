@@ -1,8 +1,11 @@
+import { useEffect } from "react";
 import { useEditor, EditorContent, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { TaskList, TaskItem } from "@tiptap/extension-list";
+import { Table, TableRow, TableHeader, TableCell } from "@tiptap/extension-table";
 import { Markdown } from "@tiptap/markdown";
 import Placeholder from "@tiptap/extension-placeholder";
+import { cleanMarkdown } from "./cleanMarkdown";
 import {
   Bold,
   Italic,
@@ -20,24 +23,38 @@ interface NoteEditorProps {
   onChange: (markdown: string) => void;
   placeholder?: string;
   autoFocus?: boolean;
+  /** Read-only when false: no toolbar, no typing. Defaults to true. */
+  editable?: boolean;
+  /** Called once with the markdown the editor itself produces for `value` — the reference point for patching edits back into the original text. */
+  onBaseline?: (markdown: string) => void;
 }
 
 // Markdown in, markdown out: `item.notes` stays a plain markdown string, so the
-// backend, .md export and SkillDetailModal's ReactMarkdown rendering don't change.
-export function NoteEditor({ value, onChange, placeholder, autoFocus }: NoteEditorProps) {
+// backend and .md export don't change; the Skills page edits SKILL.md bodies with it too.
+export function NoteEditor({ value, onChange, placeholder, autoFocus, editable = true, onBaseline }: NoteEditorProps) {
   const editor = useEditor({
     extensions: [
       StarterKit,
       TaskList,
       TaskItem.configure({ nested: true }),
+      Table,
+      TableRow,
+      TableHeader,
+      TableCell,
       Markdown,
       Placeholder.configure({ placeholder: placeholder ?? "Write something…" }),
     ],
     content: value,
     contentType: "markdown",
     autofocus: autoFocus ? "end" : false,
-    onUpdate: ({ editor }) => onChange(editor.getMarkdown()),
+    editable,
+    onCreate: ({ editor }) => onBaseline?.(cleanMarkdown(editor.getMarkdown())),
+    onUpdate: ({ editor }) => onChange(cleanMarkdown(editor.getMarkdown())),
   });
+
+  useEffect(() => {
+    editor?.setEditable(editable);
+  }, [editor, editable]);
 
   const active = useEditorState({
     editor,
@@ -70,6 +87,7 @@ export function NoteEditor({ value, onChange, placeholder, autoFocus }: NoteEdit
 
   return (
     <>
+      {editable && (
       <div className="note-toolbar" role="toolbar" aria-label="Formatting">
         {tools.map(({ key, label, Icon, run }) => (
           <button
@@ -89,6 +107,7 @@ export function NoteEditor({ value, onChange, placeholder, autoFocus }: NoteEdit
           </button>
         ))}
       </div>
+      )}
       <EditorContent editor={editor} className="note-editor" />
     </>
   );
