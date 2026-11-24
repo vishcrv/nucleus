@@ -22,15 +22,42 @@ export interface Folder {
   updated_at: string;
 }
 
-export interface Skill {
+export interface SkillSummary {
+  name: string;
+  description: string;
+  mtime: number;
+  archived: boolean;
+  tags: string[];
+}
+
+export interface SkillDetail extends SkillSummary {
+  /** Whole SKILL.md, frontmatter included. */
+  raw: string;
+  /** SKILL.md with the frontmatter block removed. */
+  body: string;
+  meta: Record<string, string>;
+  files: string[];
+}
+
+export interface PluginSkillRef {
+  name: string;
+  description: string;
+  /** Relative to the plugin's install dir. */
+  path: string;
+}
+
+export interface PluginInfo {
   id: string;
   name: string;
+  marketplace: string;
+  version: string | null;
+  scope: string | null;
+  installPath: string;
+  source: string | null;
   description: string | null;
-  content: string;
-  tags: string[];
+  homepage: string | null;
   author: string | null;
-  notes: string | null;
-  created_at: string;
+  skills: PluginSkillRef[];
 }
 
 export interface Item {

@@ -20,17 +20,6 @@ export interface Folder {
   updated_at: string;
 }
 
-export interface Skill {
-  id: string;
-  name: string;
-  description: string | null;
-  content: string;
-  tags: string[];
-  author: string | null;
-  notes: string | null;
-  created_at: string;
-}
-
 export interface Item {
   id: string;
   url: string | null;

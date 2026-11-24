@@ -9,7 +9,7 @@ import { folders } from "./routes/folders.js";
 import { items } from "./routes/items.js";
 import { save } from "./routes/save.js";
 import { settings } from "./routes/settings.js";
-import { skills } from "./routes/skills.js";
+import { skills, plugins } from "./routes/skills.js";
 
 for (const key of ["APIFY_API_TOKEN"]) {
   if (!process.env[key]) {
@@ -40,6 +40,7 @@ app.route("/api/items", items);
 app.route("/api/save", save);
 app.route("/api/settings", settings);
 app.route("/api/skills", skills);
+app.route("/api/plugins", plugins);
 
 const port = Number(process.env.PORT ?? 3000);
 

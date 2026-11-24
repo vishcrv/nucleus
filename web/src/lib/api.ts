@@ -1,4 +1,4 @@
-import type { Folder, Item, ItemImage, Skill, Space } from "../types";
+import type { Folder, Item, ItemImage, PluginInfo, SkillDetail, SkillSummary, Space } from "../types";
 
 export const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:3000";
 
@@ -120,30 +120,37 @@ export const api = {
     return res.json() as Promise<Item>;
   },
 
-  getSkills: () => request<Skill[]>("/api/skills"),
+  getSkills: () => request<SkillSummary[]>("/api/skills"),
 
-  createSkill: (data: {
-    name: string;
-    description?: string;
-    content: string;
-    tags?: string[];
-    author?: string;
-    notes?: string;
-  }) => request<Skill>("/api/skills", { method: "POST", body: JSON.stringify(data) }),
+  getArchivedSkills: () => request<SkillSummary[]>("/api/skills/archived"),
 
-  updateSkill: (
-    id: string,
-    data: {
-      name?: string;
-      description?: string;
-      content?: string;
-      tags?: string[];
-      author?: string;
-      notes?: string;
-    },
-  ) => request<Skill>(`/api/skills/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
+  getSkill: (name: string, archived = false) =>
+    request<SkillDetail>(`/api/skills/${encodeURIComponent(name)}${archived ? "?archived=1" : ""}`),
 
-  deleteSkill: (id: string) => request<void>(`/api/skills/${id}`, { method: "DELETE" }),
+  saveSkill: (name: string, raw: string, expectedMtime: number) =>
+    request<SkillDetail>(`/api/skills/${encodeURIComponent(name)}`, {
+      method: "PUT",
+      body: JSON.stringify({ raw, expectedMtime }),
+    }),
+
+  saveSkillTags: (name: string, tags: string[]) =>
+    request<{ name: string; tags: string[] }>(`/api/skills/${encodeURIComponent(name)}/tags`, {
+      method: "PUT",
+      body: JSON.stringify({ tags }),
+    }),
+
+  archiveSkill: (name: string) =>
+    request<{ name: string }>(`/api/skills/${encodeURIComponent(name)}/archive`, { method: "POST" }),
+
+  unarchiveSkill: (name: string) =>
+    request<{ name: string }>(`/api/skills/${encodeURIComponent(name)}/unarchive`, { method: "POST" }),
+
+  getPlugins: () => request<PluginInfo[]>("/api/plugins"),
+
+  getPluginSkill: (id: string, path: string) =>
+    request<{ name: string; description: string; body: string }>(
+      `/api/plugins/${encodeURIComponent(id)}/skill?path=${encodeURIComponent(path)}`,
+    ),
 
   getSetting: <T>(key: string) => request<{ value: T | null }>(`/api/settings/${key}`),
 
