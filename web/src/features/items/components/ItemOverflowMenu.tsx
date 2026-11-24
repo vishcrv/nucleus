@@ -74,6 +74,7 @@ export function ItemOverflowMenu({
             currentTargetId={currentSpaceId}
             onSelect={onMoveToSpace}
             onDone={() => setOpen(false)}
+            hierarchical
           />
           {onMoveToFolder && moveToFolderTargets && (
             <MoveSubmenuItem

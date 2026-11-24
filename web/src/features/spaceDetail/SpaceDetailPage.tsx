@@ -527,7 +527,7 @@ export function SpaceDetailPage() {
           items={orderedShown}
           onOpen={setDetail}
           onEdit={setEditing}
-          moveTargets={moveTargets}
+          moveTargets={spaces ?? []}
           onMoveToSpace={(item, spaceId) => moveMutation.mutate({ id: item.id, spaceId })}
           moveToFolderTargets={moveToFolderTargets}
           onMoveToFolder={(item, folderId) =>
@@ -550,7 +550,7 @@ export function SpaceDetailPage() {
                 items={groupItems}
                 onOpen={setDetail}
                 onEdit={setEditing}
-                moveTargets={moveTargets}
+                moveTargets={spaces ?? []}
                 onMoveToSpace={(item, spaceId) => moveMutation.mutate({ id: item.id, spaceId })}
                 moveToFolderTargets={moveToFolderTargets}
                 onMoveToFolder={(item, folderId) =>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { X, User, BarChart3, Image as ImageIcon, Check, Upload } from "lucide-react";
+import { X, Keyboard, BarChart3, Image as ImageIcon, Check, Upload } from "lucide-react";
 import { api, BASE_URL } from "../lib/api";
 import { useEscapeKey } from "../lib/useEscapeKey";
 import "./SettingsModal.css";
@@ -9,15 +9,10 @@ interface SettingsModalProps {
   onClose: () => void;
 }
 
-interface Profile {
-  name: string;
-  about: string;
-}
-
 const DEFAULT_DIM = 0.72;
 
 export function SettingsModal({ onClose }: SettingsModalProps) {
-  const [tab, setTab] = useState<"about" | "analytics" | "preferences">("about");
+  const [tab, setTab] = useState<"shortcuts" | "analytics" | "preferences">("shortcuts");
 
   useEscapeKey(onClose);
 
@@ -38,8 +33,8 @@ export function SettingsModal({ onClose }: SettingsModalProps) {
         </div>
 
         <div className="add-modal-tabs">
-          <button type="button" className={tab === "about" ? "is-active" : ""} onClick={() => setTab("about")}>
-            <User size={14} /> About
+          <button type="button" className={tab === "shortcuts" ? "is-active" : ""} onClick={() => setTab("shortcuts")}>
+            <Keyboard size={14} /> Shortcuts
           </button>
           <button
             type="button"
@@ -57,7 +52,7 @@ export function SettingsModal({ onClose }: SettingsModalProps) {
           </button>
         </div>
 
-        {tab === "about" && <AboutTab />}
+        {tab === "shortcuts" && <ShortcutsTab />}
         {tab === "analytics" && <AnalyticsTab />}
         {tab === "preferences" && <PreferencesTab />}
       </div>
@@ -65,63 +60,33 @@ export function SettingsModal({ onClose }: SettingsModalProps) {
   );
 }
 
-function AboutTab() {
-  const { data } = useQuery({
-    queryKey: ["settings", "profile"],
-    queryFn: () => api.getSetting<Profile>("profile"),
-  });
+const SHORTCUTS: { keys: string[]; label: string }[] = [
+  { keys: ["Ctrl", "Space"], label: "Open search (⌘ on Mac)" },
+  { keys: ["Ctrl", "/"], label: "Switch search between items and spaces" },
+  { keys: ["S"], label: "Go to Spaces (again to return Home)" },
+  { keys: ["/"], label: "Focus the paste-a-link bar" },
+  { keys: ["Ctrl", "Click"], label: "Open an item's original link" },
+  { keys: ["Scroll"], label: "Rotate the space wheel" },
+  { keys: ["Click"], label: "Pick the highlighted space on the wheel" },
+  { keys: ["Enter"], label: "Pick the highlighted space on the wheel" },
+  { keys: ["Esc"], label: "Close a window or the wheel" },
+];
 
-  const [name, setName] = useState("");
-  const [about, setAbout] = useState("");
-  const initialized = useRef(false);
-
-  useEffect(() => {
-    if (initialized.current || !data) return;
-    setName(data.value?.name ?? "");
-    setAbout(data.value?.about ?? "");
-    initialized.current = true;
-  }, [data]);
-
-  // Debounced auto-save, same recipe as ItemDetailModal's notes field.
-  const savedRef = useRef<Profile>({ name: "", about: "" });
-  const valueRef = useRef<Profile>({ name, about });
-  valueRef.current = { name, about };
-
-  useEffect(() => {
-    if (!initialized.current) return;
-    const current = { name, about };
-    if (current.name === savedRef.current.name && current.about === savedRef.current.about) return;
-    const t = setTimeout(() => {
-      savedRef.current = current;
-      api.setSetting("profile", current);
-    }, 600);
-    return () => clearTimeout(t);
-  }, [name, about]);
-
-  useEffect(
-    () => () => {
-      const current = valueRef.current;
-      if (current.name !== savedRef.current.name || current.about !== savedRef.current.about) {
-        api.setSetting("profile", current);
-      }
-    },
-    [],
-  );
-
+function ShortcutsTab() {
   return (
     <div className="settings-tab-body">
-      <label className="modal-field">
-        <span className="modal-label">Name</span>
-        <input type="text" placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} />
-      </label>
-      <label className="modal-field">
-        <span className="modal-label">About</span>
-        <textarea
-          placeholder="A short note about you or this Nucleus…"
-          value={about}
-          onChange={(e) => setAbout(e.target.value)}
-        />
-      </label>
+      <ul className="settings-shortcuts">
+        {SHORTCUTS.map(({ keys, label }) => (
+          <li key={keys.join("+") + label}>
+            <span>{label}</span>
+            <span className="settings-shortcut-keys">
+              {keys.map((k) => (
+                <kbd key={k}>{k}</kbd>
+              ))}
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
