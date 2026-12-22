@@ -1,7 +1,25 @@
+/* Fills the screen: the title and toolbar stay put, only the cards scroll. */
 .spaces-page {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
   max-width: 1200px;
   margin: 0 auto;
-  padding: 40px 32px 64px;
+  padding: 40px 32px 0;
+  overflow: hidden;
+}
+
+.spaces-scroll {
+  flex: 1;
+  min-height: 0;
+  /* Room for card hover lift and shadows that overflow would otherwise clip. */
+  margin: 0 -8px;
+  padding: 4px 8px 64px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
 }
 
 .spaces-header {

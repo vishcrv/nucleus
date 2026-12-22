@@ -215,6 +215,7 @@ export function SpacesPage() {
         </div>
       </header>
 
+      <div className="spaces-scroll">
       {isLoading && <p className="spaces-status">Loading spaces…</p>}
       {isError && <p className="spaces-status">Couldn't load spaces. Is the backend running?</p>}
 
@@ -276,6 +277,7 @@ export function SpacesPage() {
           />
         </>
       )}
+      </div>
 
       {modalTarget && (
         <CreateSpaceModal
