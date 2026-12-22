@@ -293,7 +293,8 @@ plugins.get("/", (c) => {
         description: manifest?.description ?? null,
         homepage: manifest?.homepage ?? null,
         author: typeof manifest?.author === "string" ? manifest.author : (manifest?.author?.name ?? null),
-        skills: pluginSkills.sort((a, b) => a.name.localeCompare(b.name)),
+        // Some plugins ship the same skill in two folders; Claude lists it once, so do we.
+        skills: [...new Map(pluginSkills.map((s) => [s.key, s])).values()].sort((a, b) => a.name.localeCompare(b.name)),
       };
     }),
   );
