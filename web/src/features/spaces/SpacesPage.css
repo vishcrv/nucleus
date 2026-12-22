@@ -16,6 +16,7 @@
   /* Room for card hover lift and shadows that overflow would otherwise clip. */
   margin: 0 -8px;
   padding: 4px 8px 64px;
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;

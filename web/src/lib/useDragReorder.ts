@@ -8,7 +8,7 @@ interface UseDragReorderOptions {
 
 const DRAG_THRESHOLD = 5;
 const EDGE = 70;
-const FLIP = "transform 320ms cubic-bezier(0.22, 1, 0.36, 1)";
+const FLIP = "transform 520ms cubic-bezier(0.25, 1, 0.5, 1)";
 
 /**
  * Pointer-driven drag reordering for a flex/grid list. The real card follows
@@ -72,9 +72,6 @@ export function useDragReorder({ ids, enabled, onReorder }: UseDragReorderOption
     let pointer = { x: down.clientX, y: down.clientY };
     let shift = { x: 0, y: 0 };
     let dragging = false;
-    // The card just swapped with keeps gliding under the pointer for a moment;
-    // ignore it until the pointer is over something else, or it swaps right back.
-    let lastOver: string | null = null;
     let frame = 0;
 
     const tick = () => {
@@ -89,14 +86,14 @@ export function useDragReorder({ ids, enabled, onReorder }: UseDragReorderOption
       };
       node.style.transform = `translate(${shift.x}px, ${shift.y}px) scale(1.03)`;
 
-      const overId = idAt(pointer.x, pointer.y);
-      if (overId !== lastOver) lastOver = null;
-      if (!overId || overId === id || overId === lastOver) return;
+      // Pointer over a card's slot = the dragged card takes that slot and the
+      // cards between shift one place to fill the gap. In a gap: nothing moves.
+      const overId = slotAt(pointer.x, pointer.y);
+      if (!overId || overId === id) return;
       const prev = orderRef.current;
       const from = prev.indexOf(id);
       const to = prev.indexOf(overId);
       if (from === -1 || to === -1) return;
-      lastOver = overId;
       prevRectsRef.current.clear();
       for (const [nid, n] of nodesRef.current) prevRectsRef.current.set(nid, n.getBoundingClientRect());
       const next = [...prev];
@@ -149,9 +146,13 @@ export function useDragReorder({ ids, enabled, onReorder }: UseDragReorderOption
     window.addEventListener("pointercancel", onUp);
   }
 
-  function idAt(x: number, y: number) {
-    const hit = document.elementFromPoint(x, y);
-    for (const [id, node] of nodesRef.current) if (node.contains(hit)) return id;
+  // Hit-tests the slots cards rest in, not where they're drawn mid-slide, so a
+  // card gliding past the pointer can't trigger a swap back.
+  function slotAt(x: number, y: number) {
+    for (const [id, node] of nodesRef.current) {
+      const r = slotRect(node);
+      if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return id;
+    }
     return null;
   }
 
@@ -186,4 +187,16 @@ function autoScroll(scroller: HTMLElement, y: number) {
   const box = scroller === document.scrollingElement ? { top: 0, bottom: innerHeight } : scroller.getBoundingClientRect();
   if (y < box.top + EDGE) scroller.scrollTop -= Math.ceil(((box.top + EDGE - y) / EDGE) * 14);
   else if (y > box.bottom - EDGE) scroller.scrollTop += Math.ceil(((y - box.bottom + EDGE) / EDGE) * 14);
+}
+
+/** Where the node sits in layout: its drawn rect with the current transform (translate + centred scale) undone. */
+function slotRect(node: HTMLElement) {
+  const r = node.getBoundingClientRect();
+  const t = getComputedStyle(node).transform;
+  const m = t === "none" ? new DOMMatrix() : new DOMMatrix(t);
+  const w = node.offsetWidth;
+  const h = node.offsetHeight;
+  const left = r.left - m.e + ((m.a - 1) * w) / 2;
+  const top = r.top - m.f + ((m.d - 1) * h) / 2;
+  return { left, top, right: left + w, bottom: top + h };
 }
