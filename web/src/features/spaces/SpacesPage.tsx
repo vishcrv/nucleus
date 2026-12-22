@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Layers, Search } from "lucide-react";
+import Lenis from "lenis";
 import { api } from "../../lib/api";
 import type { Space } from "../../types";
 import { SortDropdown } from "../../components/SortDropdown";
@@ -29,6 +30,14 @@ export function SpacesPage() {
   const [favorites, setFavorites] = useState<Set<string>>(new Set());
   const [archived, setArchived] = useState<Set<string>>(new Set());
   const [modalTarget, setModalTarget] = useState<Space | null | "new">(null);
+
+  // Eased wheel scrolling for the card area (Lenis lerps toward the wheel target).
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const scrollContentRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const lenis = new Lenis({ wrapper: scrollRef.current!, content: scrollContentRef.current!, lerp: 0.12, autoRaf: true });
+    return () => lenis.destroy();
+  }, []);
 
   useEffect(() => {
     if ((location.state as { openCreate?: boolean } | null)?.openCreate) {
@@ -215,7 +224,8 @@ export function SpacesPage() {
         </div>
       </header>
 
-      <div className="spaces-scroll">
+      <div className="spaces-scroll" ref={scrollRef}>
+      <div ref={scrollContentRef}>
       {isLoading && <p className="spaces-status">Loading spaces…</p>}
       {isError && <p className="spaces-status">Couldn't load spaces. Is the backend running?</p>}
 
@@ -277,6 +287,7 @@ export function SpacesPage() {
           />
         </>
       )}
+      </div>
       </div>
 
       {modalTarget && (

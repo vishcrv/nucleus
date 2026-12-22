@@ -6,23 +6,26 @@ interface UseDragReorderOptions {
   onReorder: (orderedIds: string[]) => void;
 }
 
+const DRAG_THRESHOLD = 5;
+const EDGE = 70;
+const FLIP = "transform 320ms cubic-bezier(0.22, 1, 0.36, 1)";
+
 /**
- * Native HTML5 drag-and-drop reordering for a flex/grid list, with a FLIP
- * animation so siblings visibly slide open a gap instead of snapping.
- * Consumers wrap each item in a plain element carrying `getDragProps(id)`.
+ * Pointer-driven drag reordering for a flex/grid list. The real card follows
+ * the cursor on a transform every frame (no native drag ghost), siblings FLIP
+ * into their new slots, and the nearest scroll container auto-scrolls at its
+ * edges. Consumers wrap each item in a plain element carrying `getDragProps(id)`.
  */
 export function useDragReorder({ ids, enabled, onReorder }: UseDragReorderOptions) {
   const [order, setOrder] = useState<string[]>(ids);
   const [draggingId, setDraggingId] = useState<string | null>(null);
-  const dragIdRef = useRef<string | null>(null);
-  // Native dragover fires continuously (many times a second) while the
-  // pointer sits over the same target, not just once on entry — without
-  // this guard every one of those events re-runs the swap, and since a
-  // swap moves the target out from under the pointer, the very next event
-  // swaps it right back, producing rapid left/right flicker in a grid.
-  const lastOverIdRef = useRef<string | null>(null);
+  const orderRef = useRef(order);
+  orderRef.current = order;
+  const onReorderRef = useRef(onReorder);
+  onReorderRef.current = onReorder;
   const nodesRef = useRef(new Map<string, HTMLElement>());
   const prevRectsRef = useRef(new Map<string, DOMRect>());
+  const dragIdRef = useRef<string | null>(null);
 
   // Stay in sync with the underlying list (filter change, new/removed item)
   // without discarding in-progress drag order.
@@ -39,85 +42,128 @@ export function useDragReorder({ ids, enabled, onReorder }: UseDragReorderOption
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ids.join(",")]);
 
+  // FLIP: every moved sibling starts where it was drawn and glides to its new slot.
+  // The dragged card is skipped; it is positioned by the pointer loop instead.
   useLayoutEffect(() => {
     for (const [id, node] of nodesRef.current) {
       const prev = prevRectsRef.current.get(id);
-      if (!prev) continue;
+      if (!prev || id === dragIdRef.current) continue;
+      node.style.transition = "none";
+      node.style.transform = "";
       const next = node.getBoundingClientRect();
       const dx = prev.left - next.left;
       const dy = prev.top - next.top;
-      if (dx || dy) {
-        node.style.transition = "none";
-        node.style.transform = `translate(${dx}px, ${dy}px)`;
-        node.getBoundingClientRect();
-        node.style.transition = "transform 420ms cubic-bezier(0.22, 1, 0.36, 1)";
-        node.style.transform = "";
-      }
+      if (!dx && !dy) continue;
+      node.style.transform = `translate(${dx}px, ${dy}px)`;
+      node.getBoundingClientRect();
+      node.style.transition = FLIP;
+      node.style.transform = "";
     }
     prevRectsRef.current.clear();
   }, [order]);
 
-  function captureRects() {
-    prevRectsRef.current.clear();
-    for (const [id, node] of nodesRef.current) {
-      prevRectsRef.current.set(id, node.getBoundingClientRect());
-    }
+  function startDrag(id: string, down: PointerEvent) {
+    const node = nodesRef.current.get(id);
+    if (!node) return;
+    const start = node.getBoundingClientRect();
+    const grabX = down.clientX - start.left;
+    const grabY = down.clientY - start.top;
+    const scroller = scrollParent(node);
+    let pointer = { x: down.clientX, y: down.clientY };
+    let shift = { x: 0, y: 0 };
+    let dragging = false;
+    // The card just swapped with keeps gliding under the pointer for a moment;
+    // ignore it until the pointer is over something else, or it swaps right back.
+    let lastOver: string | null = null;
+    let frame = 0;
+
+    const tick = () => {
+      frame = requestAnimationFrame(tick);
+      autoScroll(scroller, pointer.y);
+      // Untransformed slot = drawn rect minus our own offset; re-read each frame
+      // because a swap or a scroll moves the slot under the card.
+      const rect = node.getBoundingClientRect();
+      shift = {
+        x: pointer.x - grabX - (rect.left - shift.x),
+        y: pointer.y - grabY - (rect.top - shift.y),
+      };
+      node.style.transform = `translate(${shift.x}px, ${shift.y}px) scale(1.03)`;
+
+      const overId = idAt(pointer.x, pointer.y);
+      if (overId !== lastOver) lastOver = null;
+      if (!overId || overId === id || overId === lastOver) return;
+      const prev = orderRef.current;
+      const from = prev.indexOf(id);
+      const to = prev.indexOf(overId);
+      if (from === -1 || to === -1) return;
+      lastOver = overId;
+      prevRectsRef.current.clear();
+      for (const [nid, n] of nodesRef.current) prevRectsRef.current.set(nid, n.getBoundingClientRect());
+      const next = [...prev];
+      next.splice(from, 1);
+      next.splice(to, 0, id);
+      orderRef.current = next;
+      setOrder(next);
+    };
+
+    const onMove = (e: PointerEvent) => {
+      pointer = { x: e.clientX, y: e.clientY };
+      if (dragging) return;
+      if (Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < DRAG_THRESHOLD) return;
+      dragging = true;
+      dragIdRef.current = id;
+      setDraggingId(id);
+      node.style.transition = "none";
+      node.style.zIndex = "20";
+      node.style.pointerEvents = "none";
+      node.style.willChange = "transform";
+      document.body.style.userSelect = "none";
+      document.body.style.cursor = "grabbing";
+      frame = requestAnimationFrame(tick);
+    };
+
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      if (!dragging) return;
+      cancelAnimationFrame(frame);
+      // A drag isn't a click: swallow the click the browser fires after pointerup.
+      window.addEventListener("click", stop, true);
+      setTimeout(() => window.removeEventListener("click", stop, true), 0);
+      node.style.transition = FLIP;
+      node.style.transform = "";
+      node.style.pointerEvents = "";
+      node.style.willChange = "";
+      document.body.style.userSelect = "";
+      document.body.style.cursor = "";
+      node.addEventListener("transitionend", () => (node.style.zIndex = ""), { once: true });
+      dragIdRef.current = null;
+      setDraggingId(null);
+      onReorderRef.current(orderRef.current);
+    };
+    const stop = (e: Event) => e.stopPropagation();
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+  }
+
+  function idAt(x: number, y: number) {
+    const hit = document.elementFromPoint(x, y);
+    for (const [id, node] of nodesRef.current) if (node.contains(hit)) return id;
+    return null;
   }
 
   function getDragProps(id: string) {
     if (!enabled) return {};
     return {
-      draggable: true,
-      onDragStart: () => {
-        dragIdRef.current = id;
-        lastOverIdRef.current = id;
-        setDraggingId(id);
-        // The browser snapshots the drag ghost synchronously at dragstart,
-        // before this task queue turn — hiding the source a tick later
-        // leaves that ghost following the cursor while the source's own
-        // grid cell shows as an empty gap (not display:none, so the cell
-        // stays reserved instead of collapsing).
-        const node = nodesRef.current.get(id);
-        if (node) {
-          setTimeout(() => {
-            node.style.visibility = "hidden";
-          }, 0);
-        }
+      onPointerDown: (e: React.PointerEvent) => {
+        if (e.button !== 0 || (e.target as HTMLElement).closest("input, textarea, [contenteditable]")) return;
+        startDrag(id, e.nativeEvent);
       },
-      onDragOver: (e: React.DragEvent) => {
-        const draggedId = dragIdRef.current;
-        if (!draggedId || draggedId === id) return;
-        e.preventDefault();
-        // Already swapped for this target — later events while still
-        // hovering it are just dragover noise, not a new crossing.
-        if (lastOverIdRef.current === id) return;
-        lastOverIdRef.current = id;
-        setOrder((prev) => {
-          const from = prev.indexOf(draggedId);
-          const to = prev.indexOf(id);
-          if (from === -1 || to === -1 || from === to) return prev;
-          captureRects();
-          const next = [...prev];
-          next.splice(from, 1);
-          next.splice(to, 0, draggedId);
-          return next;
-        });
-      },
-      // Un-stick the "already swapped here" guard once the pointer actually
-      // leaves this card, so swapping straight back onto it (e.g. moving
-      // one cell forward then immediately back) isn't silently ignored.
-      onDragLeave: () => {
-        if (lastOverIdRef.current === id) lastOverIdRef.current = null;
-      },
-      onDrop: (e: React.DragEvent) => e.preventDefault(),
-      onDragEnd: () => {
-        const node = nodesRef.current.get(id);
-        if (node) node.style.visibility = "";
-        dragIdRef.current = null;
-        lastOverIdRef.current = null;
-        setDraggingId(null);
-        onReorder(order);
-      },
+      // Stops the browser's own image/link drag from hijacking the gesture.
+      onDragStart: (e: React.DragEvent) => e.preventDefault(),
       ref: (node: HTMLElement | null) => {
         if (node) nodesRef.current.set(id, node);
         else nodesRef.current.delete(id);
@@ -126,4 +172,18 @@ export function useDragReorder({ ids, enabled, onReorder }: UseDragReorderOption
   }
 
   return { order, draggingId, getDragProps };
+}
+
+function scrollParent(node: HTMLElement): HTMLElement {
+  for (let el = node.parentElement; el; el = el.parentElement) {
+    if (/(auto|scroll)/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight) return el;
+  }
+  return document.scrollingElement as HTMLElement;
+}
+
+/** Scrolls faster the deeper the pointer sits in the top/bottom edge band. */
+function autoScroll(scroller: HTMLElement, y: number) {
+  const box = scroller === document.scrollingElement ? { top: 0, bottom: innerHeight } : scroller.getBoundingClientRect();
+  if (y < box.top + EDGE) scroller.scrollTop -= Math.ceil(((box.top + EDGE - y) / EDGE) * 14);
+  else if (y > box.bottom - EDGE) scroller.scrollTop += Math.ceil(((y - box.bottom + EDGE) / EDGE) * 14);
 }
