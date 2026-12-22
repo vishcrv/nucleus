@@ -4,13 +4,12 @@ import { join } from "node:path";
 import { Hono } from "hono";
 import { db } from "../db/client.js";
 import { ApiError } from "../lib/errors.js";
-import { classifySpace } from "../core/classifySpace.js";
 import { fetchCaption } from "../core/fetchCaption.js";
 import { splitFirstSentence } from "../core/splitCaption.js";
 import { urlFallbackText } from "../core/urlUtils.js";
 import { MEDIA_DIR, assertValidImage, unlinkMedia } from "../core/cacheImage.js";
 import { findOrCreateSpaceByName } from "./spaces.js";
-import type { Folder, Item, ItemImage, Space } from "../types.js";
+import type { Item, ItemImage } from "../types.js";
 
 function imageExt(file: File) {
   return file.type.includes("png") ? "png" : file.type.includes("webp") ? "webp" : "jpg";
@@ -358,40 +357,15 @@ items.post("/:id/resolve", async (c) => {
     throw new ApiError(400, "invalid_action", "action must be one of accept, custom, existing, decline");
   }
 
-  // Auto-saves get folder-sorted by the classifier; give resolved items the
-  // same treatment when the target space has folders and there's a caption
-  // to match against. Non-fatal — the resolve still succeeds without it.
-  let folderId: string | null = null;
-  const targetFolders = db
-    .prepare("SELECT * FROM folders WHERE space_id = ? ORDER BY created_at ASC")
-    .all(spaceId) as Folder[];
-  if (targetFolders.length && item.caption) {
-    try {
-      const targetSpace = db.prepare("SELECT * FROM spaces WHERE id = ?").get(spaceId) as Space;
-      const { matchedFolder } = await classifySpace(
-        item.caption,
-        item.platform,
-        item.media_type,
-        [targetSpace],
-        new Map([[spaceId, targetFolders]]),
-      );
-      folderId = matchedFolder?.id ?? null;
-    } catch (err) {
-      console.error("resolve folder-match failed:", err);
-    }
-  }
-
   db.prepare(
-    "UPDATE items SET space_id = ?, folder_id = ?, status = 'saved', suggested_space = NULL, updated_at = ? WHERE id = ?",
-  ).run(spaceId, folderId, new Date().toISOString(), id);
+    "UPDATE items SET space_id = ?, folder_id = NULL, status = 'saved', suggested_space = NULL, updated_at = ? WHERE id = ?",
+  ).run(spaceId, new Date().toISOString(), id);
   touchSpace(spaceId);
   return c.json(db.prepare("SELECT * FROM items WHERE id = ?").get(id));
 });
 
-// Retry sorting for an item whose classification failed or was skipped
-// (LLM error, scrape-blocked site, etc.). Re-fetches the caption if missing,
-// re-runs the classifier, and applies the result. Falls back to URL tokens
-// when no caption can be fetched, mirroring the save pipeline.
+// Re-fetches a missing caption (Apify for Instagram, og:tags otherwise) so the
+// external sort pass has something to read. 400s when there's still no signal.
 items.post("/:id/classify", async (c) => {
   const id = c.req.param("id");
   const item = db.prepare("SELECT * FROM items WHERE id = ?").get(id) as Item | undefined;
@@ -420,32 +394,6 @@ items.post("/:id/classify", async (c) => {
   const classifyText = caption ?? urlFallbackText(item.url);
   if (!classifyText) {
     throw new ApiError(400, "no_signal", "Nothing to classify — no caption and the URL yields no usable text");
-  }
-
-  const spaces = db.prepare("SELECT * FROM spaces ORDER BY created_at ASC").all() as Space[];
-  const allFolders = db.prepare("SELECT * FROM folders ORDER BY created_at ASC").all() as Folder[];
-  const foldersBySpaceId = new Map<string, Folder[]>();
-  for (const folder of allFolders) {
-    const list = foldersBySpaceId.get(folder.space_id) ?? [];
-    list.push(folder);
-    foldersBySpaceId.set(folder.space_id, list);
-  }
-
-  const { matched, matchedFolder, suggested } = await classifySpace(
-    classifyText,
-    item.platform,
-    item.media_type,
-    spaces,
-    foldersBySpaceId,
-  );
-
-  if (matched) {
-    db.prepare(
-      "UPDATE items SET space_id = ?, folder_id = ?, status = 'saved', suggested_space = NULL, updated_at = ? WHERE id = ?",
-    ).run(matched.id, matchedFolder?.id ?? null, new Date().toISOString(), id);
-    touchSpace(matched.id);
-  } else {
-    db.prepare("UPDATE items SET suggested_space = ? WHERE id = ?").run(suggested, id);
   }
 
   // Keep stored captions in the same split shape the save pipeline produces.

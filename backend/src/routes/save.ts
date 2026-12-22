@@ -4,12 +4,11 @@ import { db } from "../db/client.js";
 import { ApiError } from "../lib/errors.js";
 import { detectPlatform } from "../core/detectPlatform.js";
 import { fetchCaption } from "../core/fetchCaption.js";
-import { normalizeUrl, urlFallbackText } from "../core/urlUtils.js";
+import { normalizeUrl } from "../core/urlUtils.js";
 import { splitFirstSentence } from "../core/splitCaption.js";
 import { cacheImage } from "../core/cacheImage.js";
-import { classifySpace } from "../core/classifySpace.js";
 import { getSpacePath } from "./spaces.js";
-import type { Folder, Item, Space } from "../types.js";
+import type { Item } from "../types.js";
 
 export const save = new Hono();
 
@@ -87,48 +86,15 @@ save.post("/", async (c) => {
     updated_at: now,
   };
 
-  // Scrape-blocked/JS-rendered sites yield no caption — fall back to URL
-  // tokens (hostname + path words) so classification still gets a signal.
-  const classifyText = caption ?? urlFallbackText(url);
-
+  // Added directly from inside a space; everything else stays pending_space
+  // for the external sort pass.
   if (targetSpaceId) {
-    // Added directly from inside a space — bypass classification.
     item.space_id = targetSpaceId;
     item.status = "saved";
-  } else if (classifyText) {
-    const spaces = db.prepare("SELECT * FROM spaces ORDER BY created_at ASC").all() as Space[];
-    const allFolders = db.prepare("SELECT * FROM folders ORDER BY created_at ASC").all() as Folder[];
-    const foldersBySpaceId = new Map<string, Folder[]>();
-    for (const folder of allFolders) {
-      const list = foldersBySpaceId.get(folder.space_id) ?? [];
-      list.push(folder);
-      foldersBySpaceId.set(folder.space_id, list);
-    }
-    try {
-      const { matched, matchedFolder, suggested } = await classifySpace(
-        classifyText,
-        platform,
-        mediaType,
-        spaces,
-        foldersBySpaceId,
-      );
-      if (matched) {
-        item.space_id = matched.id;
-        item.status = "saved";
-        if (matchedFolder) {
-          item.folder_id = matchedFolder.id;
-        }
-      } else {
-        item.suggested_space = suggested;
-      }
-    } catch (err) {
-      console.error("classifySpace failed:", err);
-    }
   }
 
   // Long captions (e.g. Instagram) often pack a whole post into the "title".
   // Keep the first sentence as the caption and move the rest into description.
-  // Done after classification so the LLM still sees the full caption above.
   if (item.caption) {
     const { title, rest } = splitFirstSentence(item.caption);
     if (rest) {

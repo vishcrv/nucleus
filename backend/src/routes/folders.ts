@@ -6,28 +6,6 @@ import type { Folder } from "../types.js";
 
 export const folders = new Hono();
 
-export function findOrCreateFolderByName(spaceId: string, name: string): Folder {
-  const existing = db
-    .prepare("SELECT * FROM folders WHERE space_id = ? AND name = ?")
-    .get(spaceId, name) as Folder | undefined;
-  if (existing) return existing;
-
-  const now = new Date().toISOString();
-  const folder: Folder = {
-    id: randomUUID(),
-    space_id: spaceId,
-    name,
-    description: null,
-    created_at: now,
-    updated_at: now,
-  };
-  db.prepare(
-    `INSERT INTO folders (id, space_id, name, description, created_at, updated_at)
-     VALUES (@id, @space_id, @name, @description, @created_at, @updated_at)`,
-  ).run(folder);
-  return folder;
-}
-
 folders.get("/", (c) => {
   const spaceId = c.req.query("space_id");
 
