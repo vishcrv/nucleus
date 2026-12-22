@@ -22,8 +22,9 @@ interface Row {
   ref: PluginSkillRef | null;
 }
 
-/** "all" | "mine" | "hidden" | "archived" | a plugin id */
-type Scope = string;
+type View = "all" | "mine" | "hidden" | "archived";
+
+const VIEW_LABEL: Record<View, string> = { all: "Everything", mine: "My skills", hidden: "Hidden", archived: "Archived" };
 
 // New skills Claude creates show up on their own: lists refetch on window focus and every 15s.
 const LIVE = { refetchInterval: 15_000 } as const;
@@ -31,9 +32,17 @@ const LIVE = { refetchInterval: 15_000 } as const;
 const isTyping = (el: EventTarget | null) =>
   el instanceof HTMLElement && (el.matches("input, textarea, select") || el.isContentEditable);
 
+/** Which rows a view holds. Hidden things live only in Hidden, archived only in Archived. */
+function inView(r: Row, view: View) {
+  if (view === "hidden") return r.hidden && !r.archived;
+  if (view === "archived") return r.archived;
+  return !r.hidden && !r.archived && (view === "all" || !r.plugin);
+}
+
 export function SkillsPage() {
-  const [scope, setScope] = useState<Scope>("all");
-  const [tag, setTag] = useState<string | null>(null);
+  const [view, setView] = useState<View>("all");
+  const [tagFilter, setTagFilter] = useState<string | null>(null);
+  const [pluginFilter, setPluginFilter] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [cursorKey, setCursorKey] = useState<string | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -71,43 +80,48 @@ export function SkillsPage() {
   ];
   const knownTags = [...new Set(rows.flatMap((r) => r.tags))].sort();
 
-  const inScope = (r: Row) =>
-    scope === "all"
-      ? !r.hidden && !r.archived && (!r.plugin || r.plugin.enabled)
-      : scope === "mine"
-        ? !r.plugin && !r.hidden && !r.archived
-        : scope === "hidden"
-          ? r.hidden && !r.archived
-          : scope === "archived"
-            ? r.archived
-            : r.plugin?.id === scope;
+  // The sidebar and the overview only offer tags and plugins that have something in this view,
+  // so hiding a whole tag group or plugin takes it off Everything and puts it under Hidden.
+  const viewRows = rows.filter((r) => inView(r, view));
+  const viewTags = new Map<string, Row[]>();
+  for (const r of viewRows) for (const t of r.tags) viewTags.set(t, [...(viewTags.get(t) ?? []), r]);
+  const tagList = [...viewTags.keys()].sort();
+  const viewPlugins = plugins
+    .map((p) => ({ plugin: p, rows: viewRows.filter((r) => r.plugin?.id === p.id) }))
+    .filter((x) => x.rows.length > 0);
+  const tag = tagFilter && viewTags.has(tagFilter) ? tagFilter : null;
+  const activePlugin = viewPlugins.find((x) => x.plugin.id === pluginFilter)?.plugin;
+
   const q = search.trim().toLowerCase();
-  const list = rows.filter(
+  const list = viewRows.filter(
     (r) =>
-      inScope(r) &&
+      // A turned-off plugin's skills stay out of Everything, but open that plugin and you see them.
+      (activePlugin ? r.plugin?.id === activePlugin.id : view !== "all" || !r.plugin || r.plugin.enabled) &&
       (!tag || r.tags.includes(tag)) &&
       (!q || `${r.key} ${r.description} ${r.tags.join(" ")}`.toLowerCase().includes(q)),
   );
 
-  // The open skill follows its key; if it left the list (hidden, archived), the next one takes its place.
+  // Nothing opens until you pick a skill. Once one is open, it follows its key; if it left the
+  // list (hidden, archived), the one that slid into its place opens instead.
   const found = list.findIndex((r) => r.key === cursorKey);
-  const idx = found >= 0 ? found : Math.min(lastIdx.current, list.length - 1);
+  const idx = !cursorKey ? -1 : found >= 0 ? found : Math.min(lastIdx.current, list.length - 1);
   const current = idx >= 0 ? list[idx] : undefined;
   useEffect(() => {
     if (idx >= 0) lastIdx.current = idx;
   });
 
-  // Never silently drop unsaved edits when jumping to another skill/scope.
+  // Never silently drop unsaved edits when jumping to another skill/view.
   function guard(action: () => void) {
     if (dirtyRef.current && !window.confirm("Discard your unsaved changes to this skill?")) return;
     dirtyRef.current = false;
     action();
   }
 
-  function go(next: Scope, nextTag: string | null = null) {
+  function go(next: { view?: View; tag?: string | null; plugin?: string | null }) {
     guard(() => {
-      setScope(next);
-      setTag(nextTag);
+      if (next.view) setView(next.view);
+      setTagFilter(next.tag ?? null);
+      setPluginFilter(next.plugin ?? null);
       setPicked(new Set());
       setCursorKey(null);
       lastIdx.current = 0;
@@ -140,7 +154,7 @@ export function SkillsPage() {
     return () => clearTimeout(t);
   }, [notice]);
 
-  // Groups act on every skill with the tag, wherever it sits, not just what the current filter shows.
+  // Groups act on every skill with the tag, wherever it sits, not just what the current view shows.
   function group(t: string) {
     const members = rows.filter((r) => r.tags.includes(t));
     return {
@@ -159,7 +173,7 @@ export function SkillsPage() {
     const keys = group(from).members.map((r) => r.key);
     await bulk.mutateAsync({ keys, action: "tag-add", tag: to });
     await bulk.mutateAsync({ keys, action: "tag-remove", tag: from });
-    if (tag === from) setTag(to);
+    if (tagFilter === from) setTagFilter(to);
     setNotice(`Renamed ${from} to ${to}`);
   }
 
@@ -186,7 +200,8 @@ export function SkillsPage() {
       } else if (e.key === "k" || e.key === "ArrowUp") {
         e.preventDefault();
         move(-1);
-      } else if (!current) return;
+      } else if (e.key === "Escape") guard(() => setCursorKey(null));
+      else if (!current) return;
       else if (e.key === "x") togglePick(current.key);
       else if (e.key === "h" && !current.archived) run([current.key], current.hidden ? "unhide" : "hide", current.hidden ? "Unhidden" : "Hidden");
       else if (e.key === "e" && !current.plugin) run([current.key], current.archived ? "unarchive" : "archive", current.archived ? "Unarchived" : "Archived");
@@ -202,22 +217,12 @@ export function SkillsPage() {
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const count = (f: (r: Row) => boolean) => rows.filter(f).length;
   const failed = skillsQ.isError || pluginsQ.isError || archivedQ.isError;
   const loading = skillsQ.isLoading || pluginsQ.isLoading;
-  const scopePlugin = plugins.find((p) => p.id === scope);
   const pickedRows = rows.filter((r) => picked.has(r.key));
-  const navItem = (key: Scope, label: string, n: number, off = false) => (
-    <button
-      key={key}
-      type="button"
-      className={`triage-nav-item${scope === key && !tag ? " is-on" : ""}${off ? " is-off" : ""}`}
-      onClick={() => go(key)}
-    >
-      <span>{label}</span>
-      <span className="triage-count">{n}</span>
-    </button>
-  );
+  const pluginKeys = activePlugin ? rows.filter((r) => r.plugin?.id === activePlugin.id).map((r) => r.key) : [];
+  const viewCount = (v: View) =>
+    rows.filter((r) => inView(r, v) && (v !== "all" || !r.plugin || r.plugin.enabled)).length;
 
   return (
     <div className="skills-page">
@@ -239,14 +244,20 @@ export function SkillsPage() {
       <div className="triage">
         <nav className="triage-nav" aria-label="Skill groups">
           <h5>Library</h5>
-          {navItem("all", "Everything", count((r) => !r.hidden && !r.archived && (!r.plugin || r.plugin.enabled)))}
-          {navItem("mine", "My skills", count((r) => !r.plugin && !r.hidden && !r.archived))}
-          {navItem("hidden", "Hidden", count((r) => r.hidden && !r.archived))}
-          {navItem("archived", "Archived", count((r) => r.archived))}
+          {(Object.keys(VIEW_LABEL) as View[]).map((v) => (
+            <button
+              key={v}
+              type="button"
+              className={`triage-nav-item${view === v && !tag && !activePlugin ? " is-on" : ""}`}
+              onClick={() => go({ view: v })}
+            >
+              <span>{VIEW_LABEL[v]}</span>
+              <span className="triage-count">{viewCount(v)}</span>
+            </button>
+          ))}
 
-          <h5>Tags</h5>
-          {knownTags.length === 0 && <p className="triage-hint">Tag a skill and it shows up here.</p>}
-          {knownTags.map((t) => {
+          {tagList.length > 0 && <h5>Tags</h5>}
+          {tagList.map((t) => {
             const g = group(t);
             return (
               <div key={t} className="triage-tag">
@@ -254,11 +265,11 @@ export function SkillsPage() {
                   type="button"
                   className={`triage-nav-item${tag === t ? " is-on" : ""}`}
                   aria-pressed={tag === t}
-                  onClick={() => guard(() => (setTag(tag === t ? null : t), setPicked(new Set())))}
+                  onClick={() => go({ tag: tag === t ? null : t, plugin: pluginFilter })}
                 >
                   <i className="tag-dot" style={{ background: tagColor(t) }} />
                   <span>{t}</span>
-                  <span className="triage-count">{g.members.length}</span>
+                  <span className="triage-count">{viewTags.get(t)!.length}</span>
                 </button>
                 <button
                   type="button"
@@ -323,8 +334,18 @@ export function SkillsPage() {
             );
           })}
 
-          <h5>Plugins</h5>
-          {plugins.map((p) => navItem(p.id, p.name, p.skills.length, !p.enabled))}
+          {viewPlugins.length > 0 && <h5>Plugins</h5>}
+          {viewPlugins.map(({ plugin: p, rows: pr }) => (
+            <button
+              key={p.id}
+              type="button"
+              className={`triage-nav-item${activePlugin?.id === p.id && !tag ? " is-on" : ""}${p.enabled ? "" : " is-off"}`}
+              onClick={() => go({ view: view === "mine" ? "all" : view, plugin: p.id })}
+            >
+              <span>{p.name}</span>
+              <span className="triage-count">{pr.length}</span>
+            </button>
+          ))}
         </nav>
 
         <section className="triage-list" aria-label="Skills">
@@ -346,19 +367,32 @@ export function SkillsPage() {
             )}
           </label>
 
-          {scopePlugin && (
+          {activePlugin && (
             <div className="triage-plugin">
               <div className="triage-plugin-head">
-                <b>{scopePlugin.name}</b>
+                <b>{activePlugin.name}</b>
                 <span>
-                  {[scopePlugin.version && scopePlugin.version !== "unknown" && `v${scopePlugin.version}`, scopePlugin.author]
+                  {[activePlugin.version && activePlugin.version !== "unknown" && `v${activePlugin.version}`, activePlugin.author]
                     .filter(Boolean)
                     .join(" · ")}
                 </span>
-                <PluginToggle plugin={scopePlugin} />
+                <button
+                  type="button"
+                  className="skill-btn"
+                  title={view === "hidden" ? undefined : "Off your lists only; Claude still uses it"}
+                  onClick={() =>
+                    view === "hidden"
+                      ? run(pluginKeys, "unhide", `Unhid ${activePlugin.name}`)
+                      : run(pluginKeys, "hide", `Hid ${activePlugin.name}`)
+                  }
+                >
+                  {view === "hidden" ? <Eye size={14} /> : <EyeOff size={14} />}
+                  {view === "hidden" ? "Unhide plugin" : "Hide plugin"}
+                </button>
+                <PluginToggle plugin={activePlugin} />
               </div>
-              {scopePlugin.description && <p>{scopePlugin.description}</p>}
-              {scopePlugin.source && <code>{scopePlugin.source}</code>}
+              {activePlugin.description && <p>{activePlugin.description}</p>}
+              {activePlugin.source && <code>{activePlugin.source}</code>}
             </div>
           )}
 
@@ -382,8 +416,7 @@ export function SkillsPage() {
                 <div>
                   <div className="triage-row-name">
                     {r.name}
-                    {r.plugin && <span className="triage-src">{r.plugin.name}</span>}
-                    {r.hidden && scope !== "hidden" && <span className="triage-src">hidden</span>}
+                    {r.plugin && !activePlugin && <span className="triage-src">{r.plugin.name}</span>}
                   </div>
                   <p className="triage-row-desc">{splitDescription(r.description).lead || r.description}</p>
                   {r.tags.length > 0 && (
@@ -402,7 +435,7 @@ export function SkillsPage() {
           </ul>
           {!loading && list.length === 0 && (
             <p className="skills-status">
-              {scope === "hidden" ? "Nothing hidden." : scope === "archived" ? "Nothing archived." : "No matches."}
+              {q ? "No matches." : view === "hidden" ? "Nothing hidden." : view === "archived" ? "Nothing archived." : "Nothing here."}
             </p>
           )}
 
@@ -461,18 +494,16 @@ export function SkillsPage() {
               <>
                 <kbd>j</kbd>
                 <kbd>k</kbd> move · <kbd>x</kbd> select · <kbd>t</kbd> tag · <kbd>h</kbd> hide · <kbd>e</kbd> archive ·{" "}
-                <kbd>c</kbd> copy command
+                <kbd>c</kbd> copy · <kbd>esc</kbd> close
               </>
             )}
           </p>
         </section>
 
         <section className="skills-detail-col">
-          {!current ? (
-            <p className="skills-placeholder">Nothing to show here.</p>
-          ) : current.plugin && current.ref ? (
+          {current?.plugin && current.ref ? (
             <PluginSkillPane key={current.key} plugin={current.plugin} skill={current.ref} knownTags={knownTags} />
-          ) : (
+          ) : current ? (
             <SkillPane
               key={`${current.archived}:${current.key}`}
               name={current.key}
@@ -481,6 +512,57 @@ export function SkillsPage() {
               onRenamed={setCursorKey}
               knownTags={knownTags}
             />
+          ) : (
+            <div className="skills-overview">
+              <h2>{VIEW_LABEL[view]}</h2>
+              <p>
+                {viewCount(view)} skill{viewCount(view) === 1 ? "" : "s"}. Pick a section, or a skill from the list.
+              </p>
+              {tagList.length > 0 && (
+                <>
+                  <h3>Tags</h3>
+                  <div className="overview-grid">
+                    {tagList.map((t) => (
+                      <button
+                        key={t}
+                        type="button"
+                        className={`overview-card${tag === t ? " is-on" : ""}`}
+                        style={{ "--tag": tagColor(t) } as React.CSSProperties}
+                        onClick={() => go({ tag: t, plugin: pluginFilter })}
+                      >
+                        <b>{t}</b>
+                        <span className="overview-count">{viewTags.get(t)!.length}</span>
+                        <span className="overview-names">
+                          {viewTags
+                            .get(t)!
+                            .map((r) => r.name)
+                            .join(" · ")}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+              {viewPlugins.length > 0 && (
+                <>
+                  <h3>Plugins</h3>
+                  <div className="overview-grid">
+                    {viewPlugins.map(({ plugin: p, rows: pr }) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        className={`overview-card is-plugin${activePlugin?.id === p.id ? " is-on" : ""}${p.enabled ? "" : " is-off"}`}
+                        onClick={() => go({ view: view === "mine" ? "all" : view, plugin: p.id })}
+                      >
+                        <b>{p.name}</b>
+                        <span className="overview-count">{p.enabled ? pr.length : "off"}</span>
+                        <span className="overview-names">{p.description || pr.map((r) => r.name).join(" · ")}</span>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
           )}
         </section>
       </div>

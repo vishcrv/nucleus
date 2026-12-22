@@ -7,9 +7,7 @@
   display: flex;
   flex-direction: column;
   height: 100dvh;
-  max-width: 1320px;
-  margin: 0 auto;
-  padding: 28px 32px 24px;
+  padding: 24px 28px 20px;
   overflow: hidden;
 }
 
@@ -398,7 +396,7 @@
 /* ---- Triage: groups | list | open skill ---- */
 .triage {
   display: grid;
-  grid-template-columns: 210px minmax(0, 0.9fr) minmax(0, 1.25fr);
+  grid-template-columns: 220px minmax(380px, 1fr) minmax(0, 1.5fr);
   gap: 20px;
   flex: 1;
   min-height: 0;
@@ -738,3 +736,70 @@
 .plugin-switch[aria-checked="true"] .plugin-switch-track { background: var(--skills-accent); }
 .plugin-switch[aria-checked="true"] .plugin-switch-track::after { transform: translateX(12px); }
 .plugin-switch:disabled { opacity: 0.5; }
+
+/* ---- Overview: what the right side shows until a skill is picked ---- */
+.skills-overview { animation: skill-pane-in 320ms var(--skills-ease) both; }
+.skills-overview h2 { margin: 4px 0 4px; font-size: 22px; letter-spacing: -0.02em; color: var(--nc-text); }
+.skills-overview > p { margin: 0; font-size: 14px; color: var(--nc-muted); }
+
+.skills-overview h3 {
+  margin: 26px 0 10px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--nc-muted);
+}
+
+.overview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+}
+
+.overview-card {
+  --tag: rgba(255, 255, 255, 0.4);
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: start;
+  gap: 6px 8px;
+  min-height: 96px;
+  padding: 14px 14px 14px 17px;
+  overflow: hidden;
+  border: 1px solid var(--nc-glass-border);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--nc-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 160ms var(--skills-ease), background 160ms var(--skills-ease), transform 160ms var(--skills-ease);
+}
+
+.overview-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--tag);
+}
+
+.overview-card:hover { border-color: rgba(255, 255, 255, 0.22); background: rgba(255, 255, 255, 0.06); transform: translateY(-1px); }
+.overview-card:active { transform: scale(0.98); }
+.overview-card.is-on { border-color: rgba(255, 255, 255, 0.4); }
+.overview-card.is-plugin { --tag: var(--skills-accent); }
+.overview-card.is-off { opacity: 0.5; }
+.overview-card b { font-size: 14px; font-weight: 600; }
+.overview-count { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--nc-muted); }
+
+.overview-names {
+  grid-column: 1 / -1;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--nc-text-secondary);
+}
