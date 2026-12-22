@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, ArchiveRestore, FileText, Pencil, Save, X } from "lucide-react";
+import { Archive, ArchiveRestore, Eye, EyeOff, FileText, Pencil, Save, X } from "lucide-react";
 import { api } from "../../../lib/api";
 import { NoteEditor } from "../../items/components/NoteEditor";
-import { SkillDescription } from "./SkillProse";
+import { SkillDescription, SkillUse } from "./SkillProse";
 import { SkillTags } from "./SkillTags";
 import { formatModified } from "../lib/skillText";
+import { useSkillBulk } from "../lib/useSkillBulk";
 import "../../items/components/ItemDetailModal.css";
 
 interface SkillPaneProps {
@@ -13,14 +14,12 @@ interface SkillPaneProps {
   archived: boolean;
   /** Reports unsaved edits so the page can warn before switching away. */
   onDirtyChange: (dirty: boolean) => void;
-  /** Called after archive/unarchive so the page can move on. */
-  onMoved: () => void;
   /** Called when saving changed the skill's `name:`, so the page can follow it. */
   onRenamed: (name: string) => void;
   knownTags: string[];
 }
 
-export function SkillPane({ name, archived, onDirtyChange, onMoved, onRenamed, knownTags }: SkillPaneProps) {
+export function SkillPane({ name, archived, onDirtyChange, onRenamed, knownTags }: SkillPaneProps) {
   const queryClient = useQueryClient();
   const { data: skill, isLoading, isError } = useQuery({
     queryKey: ["skill", name, archived],
@@ -72,20 +71,17 @@ export function SkillPane({ name, archived, onDirtyChange, onMoved, onRenamed, k
       ),
   });
 
-  const move = useMutation({
-    mutationFn: () => (archived ? api.unarchiveSkill(name) : api.archiveSkill(name)),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["skills"] });
-      queryClient.invalidateQueries({ queryKey: ["skills-archived"] });
-      onMoved();
-    },
-    onError: (e) =>
-      setError(
-        String(e).includes("409")
-          ? `A skill named "${name}" already exists in the other folder.`
-          : "Couldn't move it. Is the backend running?",
-      ),
-  });
+  const bulk = useSkillBulk();
+  function act(action: "hide" | "unhide" | "archive" | "unarchive") {
+    setError(null);
+    bulk.mutate(
+      { keys: [name], action },
+      {
+        onSuccess: (r) => r.failed[0] && setError(`Couldn't move it: ${r.failed[0].reason}.`),
+        onError: () => setError("Couldn't reach the backend."),
+      },
+    );
+  }
 
   if (isLoading) return <p className="skills-status">Loading…</p>;
   if (isError || !skill) return <p className="skills-status">Couldn't load this skill.</p>;
@@ -97,6 +93,7 @@ export function SkillPane({ name, archived, onDirtyChange, onMoved, onRenamed, k
           <h2 className="skill-pane-name">{skill.name}</h2>
           <p className="skill-pane-meta">
             {archived && <span className="skill-chip is-archived">Archived</span>}
+            {skill.hidden && !archived && <span className="skill-chip">Hidden</span>}
             <span>Edited {formatModified(skill.mtime)}</span>
             <span>
               {skill.files.length} file{skill.files.length === 1 ? "" : "s"}
@@ -125,7 +122,25 @@ export function SkillPane({ name, archived, onDirtyChange, onMoved, onRenamed, k
                   <Pencil size={14} /> Edit
                 </button>
               )}
-              <button type="button" className="skill-btn" disabled={move.isPending} onClick={() => move.mutate()}>
+              {!archived && (
+                <button
+                  type="button"
+                  className="skill-btn"
+                  disabled={bulk.isPending}
+                  title="Only off this list; Claude still uses it"
+                  onClick={() => act(skill.hidden ? "unhide" : "hide")}
+                >
+                  {skill.hidden ? <Eye size={14} /> : <EyeOff size={14} />}
+                  {skill.hidden ? "Unhide" : "Hide"}
+                </button>
+              )}
+              <button
+                type="button"
+                className="skill-btn"
+                disabled={bulk.isPending}
+                title={archived ? undefined : "Claude stops seeing it"}
+                onClick={() => act(archived ? "unarchive" : "archive")}
+              >
                 {archived ? <ArchiveRestore size={14} /> : <Archive size={14} />}
                 {archived ? "Unarchive" : "Archive"}
               </button>
@@ -134,7 +149,7 @@ export function SkillPane({ name, archived, onDirtyChange, onMoved, onRenamed, k
         </div>
       </header>
 
-      <SkillTags name={name} tags={skill.tags} known={knownTags} />
+      <SkillTags skillKey={name} tags={skill.tags} known={knownTags} />
 
       {archived && (
         <p className="skill-note">Archived — Claude Code can't see this skill. Unarchive to bring it back.</p>
@@ -153,6 +168,7 @@ export function SkillPane({ name, archived, onDirtyChange, onMoved, onRenamed, k
       ) : (
         <>
           <SkillDescription description={skill.description} />
+          {!archived && <SkillUse command={`/${skill.name}`} />}
           <div className="note-card skill-editor-card">
             <NoteEditor key={skill.mtime} value={skill.body} editable={false} onChange={() => {}} />
           </div>

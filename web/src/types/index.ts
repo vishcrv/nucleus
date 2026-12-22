@@ -27,6 +27,8 @@ export interface SkillSummary {
   description: string;
   mtime: number;
   archived: boolean;
+  /** Off the Nucleus list only; Claude still loads it. */
+  hidden: boolean;
   tags: string[];
 }
 
@@ -40,7 +42,11 @@ export interface SkillDetail extends SkillSummary {
 }
 
 export interface PluginSkillRef {
+  /** "<plugin>:<skill>": what tags and hidden are stored under, and the slash command minus the slash. */
+  key: string;
   name: string;
+  tags: string[];
+  hidden: boolean;
   description: string;
   /** Relative to the plugin's install dir. */
   path: string;
@@ -50,6 +56,8 @@ export interface PluginInfo {
   id: string;
   name: string;
   marketplace: string;
+  /** From ~/.claude/settings.json enabledPlugins; takes effect next Claude session. */
+  enabled: boolean;
   version: string | null;
   scope: string | null;
   installPath: string;

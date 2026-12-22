@@ -1,5 +1,7 @@
 import type { Folder, Item, ItemImage, PluginInfo, SkillDetail, SkillSummary, Space } from "../types";
 
+export type SkillBulkAction = "tag-add" | "tag-remove" | "hide" | "unhide" | "archive" | "unarchive";
+
 export const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:3000";
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
@@ -133,17 +135,18 @@ export const api = {
       body: JSON.stringify({ raw, expectedMtime }),
     }),
 
-  saveSkillTags: (name: string, tags: string[]) =>
-    request<{ name: string; tags: string[] }>(`/api/skills/${encodeURIComponent(name)}/tags`, {
-      method: "PUT",
-      body: JSON.stringify({ tags }),
+  /** Tag, hide or archive many skills at once. Keys are skill names or "<plugin>:<skill>". */
+  bulkSkills: (keys: string[], action: SkillBulkAction, tag?: string) =>
+    request<{ done: number; failed: { key: string; reason: string }[] }>("/api/skills/bulk", {
+      method: "POST",
+      body: JSON.stringify({ keys, action, tag }),
     }),
 
-  archiveSkill: (name: string) =>
-    request<{ name: string }>(`/api/skills/${encodeURIComponent(name)}/archive`, { method: "POST" }),
-
-  unarchiveSkill: (name: string) =>
-    request<{ name: string }>(`/api/skills/${encodeURIComponent(name)}/unarchive`, { method: "POST" }),
+  setPluginEnabled: (id: string, enabled: boolean) =>
+    request<{ id: string; enabled: boolean }>(`/api/plugins/${encodeURIComponent(id)}/enabled`, {
+      method: "PUT",
+      body: JSON.stringify({ enabled }),
+    }),
 
   getPlugins: () => request<PluginInfo[]>("/api/plugins"),
 

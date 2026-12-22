@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { Check, Copy } from "lucide-react";
 import { NoteEditor } from "../../items/components/NoteEditor";
 import { splitDescription } from "../lib/skillText";
 import "../../items/components/ItemDetailModal.css";
@@ -26,5 +28,30 @@ export function SkillBody({ body }: { body: string }) {
     <div className="note-card skill-editor-card">
       <NoteEditor value={body} onChange={() => {}} editable={false} />
     </div>
+  );
+}
+
+/** How to run it: the slash command, one click to copy. */
+export function SkillUse({ command }: { command: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <section className="skill-use">
+      <h3>How to use it</h3>
+      <p>
+        Type{" "}
+        <button
+          type="button"
+          className={`skill-invoke${copied ? " is-copied" : ""}`}
+          onClick={() => {
+            navigator.clipboard?.writeText(command).catch(() => {});
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1200);
+          }}
+        >
+          {command} {copied ? <Check size={12} /> : <Copy size={12} />}
+        </button>{" "}
+        in Claude Code, or just describe the job and Claude picks it up.
+      </p>
+    </section>
   );
 }

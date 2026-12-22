@@ -8,3 +8,12 @@ export function splitDescription(description: string): { lead: string; triggers:
 export function formatModified(ms: number): string {
   return new Date(ms).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
+
+const TAG_COLORS = ["#f87171", "#fb923c", "#facc15", "#4ade80", "#2dd4bf", "#60a5fa", "#a78bfa", "#f472b6"];
+
+/** Stable colour per tag name, so a tag looks the same everywhere without storing anything. */
+export function tagColor(tag: string): string {
+  let h = 0;
+  for (const c of tag) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return TAG_COLORS[h % TAG_COLORS.length];
+}
