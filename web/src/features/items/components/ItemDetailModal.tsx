@@ -32,6 +32,8 @@ export function ItemDetailModal({
   confirm,
 }: ItemDetailModalProps) {
   const isNote = item.type === "note";
+  // A note with no images is just the editor, centered; adding one brings the gallery back on the left.
+  const solo = isNote && !(item.images ?? []).length;
   const [notes, setNotes] = useState(item.notes ?? "");
   const [heading, setHeading] = useState(item.caption ?? "");
   const [description, setDescription] = useState(item.description ?? "");
@@ -150,7 +152,6 @@ export function ItemDetailModal({
           <span>{uploadingImages ? "Uploading…" : "Add images"}</span>
         </button>
       </div>
-      <input ref={galleryInputRef} type="file" accept="image/*" multiple hidden onChange={handleGalleryFiles} />
     </div>
   );
 
@@ -190,8 +191,9 @@ export function ItemDetailModal({
           <X size={20} />
         </button>
 
-        <div className="item-detail-grid">
-          <div className={`item-detail-left${isNote ? "" : " is-link"}`}>{isNote ? gallery : previewCard}</div>
+        <input ref={galleryInputRef} type="file" accept="image/*" multiple hidden onChange={handleGalleryFiles} />
+        <div className={`item-detail-grid${solo ? " is-solo" : ""}`}>
+          {!solo && <div className={`item-detail-left${isNote ? "" : " is-link"}`}>{isNote ? gallery : previewCard}</div>}
 
           <div className="note-card">
             <div className="note-card-head">
@@ -204,6 +206,18 @@ export function ItemDetailModal({
                 />
               ) : (
                 <span className="note-card-label">Notes</span>
+              )}
+              {solo && onUploadImages && (
+                <button
+                  type="button"
+                  className="note-tool"
+                  disabled={uploadingImages}
+                  onClick={() => galleryInputRef.current?.click()}
+                  title="Add images"
+                  aria-label="Add images"
+                >
+                  <ImagePlus size={15} />
+                </button>
               )}
               <button
                 type="button"

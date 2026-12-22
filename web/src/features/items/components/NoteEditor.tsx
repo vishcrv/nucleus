@@ -25,13 +25,11 @@ interface NoteEditorProps {
   autoFocus?: boolean;
   /** Read-only when false: no toolbar, no typing. Defaults to true. */
   editable?: boolean;
-  /** Called once with the markdown the editor itself produces for `value` — the reference point for patching edits back into the original text. */
-  onBaseline?: (markdown: string) => void;
 }
 
 // Markdown in, markdown out: `item.notes` stays a plain markdown string, so the
-// backend and .md export don't change; the Skills page edits SKILL.md bodies with it too.
-export function NoteEditor({ value, onChange, placeholder, autoFocus, editable = true, onBaseline }: NoteEditorProps) {
+// backend and .md export don't change; the Skills page shows SKILL.md bodies with it read-only.
+export function NoteEditor({ value, onChange, placeholder, autoFocus, editable = true }: NoteEditorProps) {
   const editor = useEditor({
     extensions: [
       StarterKit,
@@ -48,7 +46,6 @@ export function NoteEditor({ value, onChange, placeholder, autoFocus, editable =
     contentType: "markdown",
     autofocus: autoFocus ? "end" : false,
     editable,
-    onCreate: ({ editor }) => onBaseline?.(cleanMarkdown(editor.getMarkdown())),
     onUpdate: ({ editor }) => onChange(cleanMarkdown(editor.getMarkdown())),
   });
 

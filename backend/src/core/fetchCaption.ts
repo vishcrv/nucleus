@@ -8,7 +8,7 @@ export interface CaptionResult {
 
 const EMPTY: CaptionResult = { caption: null, thumbnail: null, author: null, description: null };
 
-async function runApifyActor(actorPath: string, body: unknown): Promise<unknown[] | null> {
+async function runApifyActor(actorPath: string, body: unknown, timeoutMs = 30000): Promise<unknown[] | null> {
   const token = process.env.APIFY_API_TOKEN;
   if (!token) {
     throw new Error("APIFY_API_TOKEN is not configured");
@@ -18,7 +18,7 @@ async function runApifyActor(actorPath: string, body: unknown): Promise<unknown[
   // run-sync-get-dataset-items waits for the actor to finish before responding —
   // for Instagram this routinely takes 10-20s+, so a short timeout here aborts
   // runs that were about to succeed (previously 8s; measured real runs up to ~20s).
-  const timeout = setTimeout(() => controller.abort(), 30000);
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(
       `https://api.apify.com/v2/acts/${actorPath}/run-sync-get-dataset-items?token=${token}`,
@@ -44,20 +44,17 @@ async function runApifyActor(actorPath: string, body: unknown): Promise<unknown[
   }
 }
 
-async function fetchInstagram(url: string): Promise<CaptionResult> {
-  // Instagram aggressively blocks server-side scraping, so it's the one
-  // platform that genuinely needs Apify (see ref.md).
-  // The address bar uses the plural "/reels/" form; normalize to the canonical
-  // singular "/reel/" that the scraper reliably accepts.
-  const directUrl = url.replace(/\/reels\//i, "/reel/");
-  const items = await runApifyActor("apify~instagram-scraper", {
-    directUrls: [directUrl],
-    resultsType: "posts",
-    resultsLimit: 1,
-  });
-  const post = items?.[0] as
-    | { caption?: string; alt?: string; displayUrl?: string; ownerFullName?: string; ownerUsername?: string }
-    | undefined;
+interface IgPost {
+  shortCode?: string;
+  inputUrl?: string;
+  caption?: string;
+  alt?: string;
+  displayUrl?: string;
+  ownerFullName?: string;
+  ownerUsername?: string;
+}
+
+function toCaption(post: IgPost | undefined): CaptionResult {
   if (!post) return EMPTY;
   const author = post.ownerFullName?.trim() || (post.ownerUsername ? `@${post.ownerUsername}` : null);
   return {
@@ -66,6 +63,63 @@ async function fetchInstagram(url: string): Promise<CaptionResult> {
     author,
     description: null,
   };
+}
+
+export function igKey(url: string): string {
+  return url.match(/instagram\.com\/(?:[^/]+\/)?(?:p|reels?|tv)\/([\w-]+)/i)?.[1] ?? url;
+}
+
+// A multi-link paste fires one save per link at once. One Apify run per link
+// blows the plan's concurrent-memory cap (402s), so links arriving within
+// IG_BATCH_WINDOW_MS share ONE run, and runs go one at a time.
+const IG_BATCH_WINDOW_MS = 500;
+let igWaiting = new Map<string, { url: string; resolve: (r: CaptionResult) => void }[]>();
+let igTimer: NodeJS.Timeout | null = null;
+let igChain: Promise<void> = Promise.resolve();
+
+async function scrapeInstagram(urls: string[]): Promise<Map<string, IgPost>> {
+  const found = new Map<string, IgPost>();
+  // Second attempt only for what the first missed (402/429 or a flaky post).
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const missing = urls.filter((u) => !found.has(igKey(u)));
+    if (missing.length === 0) break;
+    if (attempt > 0) await new Promise((r) => setTimeout(r, 3000));
+    const items = (await runApifyActor(
+      "apify~instagram-scraper",
+      { directUrls: missing, resultsType: "posts", resultsLimit: 1 },
+      30000 + missing.length * 5000,
+    )) as IgPost[] | null;
+    for (const post of items ?? []) {
+      const key = post.shortCode ?? (post.inputUrl ? igKey(post.inputUrl) : null);
+      if (key && !found.has(key)) found.set(key, post);
+    }
+  }
+  return found;
+}
+
+function flushInstagram() {
+  const batch = igWaiting;
+  igWaiting = new Map();
+  igTimer = null;
+  igChain = igChain.then(async () => {
+    const urls = [...batch.values()].map((waiters) => waiters[0].url);
+    const found = await scrapeInstagram(urls).catch((err) => {
+      console.error("Instagram batch failed:", err);
+      return new Map<string, IgPost>();
+    });
+    for (const [key, waiters] of batch) waiters.forEach((w) => w.resolve(toCaption(found.get(key))));
+  });
+}
+
+function fetchInstagram(url: string): Promise<CaptionResult> {
+  // The address bar uses the plural "/reels/" form; normalize to the canonical
+  // singular "/reel/" that the scraper reliably accepts.
+  const directUrl = url.replace(/\/reels\//i, "/reel/");
+  return new Promise((resolve) => {
+    const key = igKey(directUrl);
+    igWaiting.set(key, [...(igWaiting.get(key) ?? []), { url: directUrl, resolve }]);
+    igTimer ??= setTimeout(flushInstagram, IG_BATCH_WINDOW_MS);
+  });
 }
 
 async function fetchYouTube(url: string): Promise<CaptionResult> {

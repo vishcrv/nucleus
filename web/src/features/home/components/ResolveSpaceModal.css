@@ -8,3 +8,32 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+
+/* Sort-all ‹ › : peek at the previous/next item. Above the orbit overlay, mid-height on each edge. */
+.sort-peek {
+  position: fixed;
+  top: 50%;
+  z-index: 101;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-top: -22px;
+  border-radius: 999px;
+  border: 1px solid var(--nc-glass-border);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--nc-text-secondary);
+  cursor: pointer;
+  transition: background var(--nc-transition-fast), color var(--nc-transition-fast);
+}
+.sort-peek.is-prev { left: 16px; }
+.sort-peek.is-next { right: 16px; }
+.sort-peek:hover:not(:disabled) {
+  background: var(--nc-hover);
+  color: var(--nc-text);
+}
+.sort-peek:disabled {
+  opacity: 0.3;
+  cursor: default;
+}

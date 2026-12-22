@@ -8,7 +8,8 @@ interface SubSpaceGridProps {
   subSpaces: Space[];
   onRename: (subSpace: Space) => void;
   onDelete: (subSpace: Space) => void;
-  moveTargets?: MoveTarget[];
+  /** Valid new parents for one sub-space (depth cap and no moving inside itself). */
+  getMoveTargets?: (subSpace: Space) => MoveTarget[];
   onMove?: (subSpace: Space, targetId: string) => void;
   getDragProps: (id: string) => HTMLAttributes<HTMLDivElement>;
   draggingId: string | null;
@@ -18,7 +19,7 @@ export function SubSpaceGrid({
   subSpaces,
   onRename,
   onDelete,
-  moveTargets,
+  getMoveTargets,
   onMove,
   getDragProps,
   draggingId,
@@ -39,7 +40,7 @@ export function SubSpaceGrid({
               subSpace={sub}
               onRename={() => onRename(sub)}
               onDelete={() => onDelete(sub)}
-              moveTargets={moveTargets}
+              moveTargets={getMoveTargets?.(sub)}
               onMove={onMove ? (targetId) => onMove(sub, targetId) : undefined}
             />
           </div>

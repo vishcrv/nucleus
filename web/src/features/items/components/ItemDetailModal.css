@@ -32,6 +32,12 @@
   padding-top: 8px;
 }
 
+/* A note with no images: just the writing card, centered. */
+.item-detail-grid.is-solo {
+  grid-template-columns: minmax(0, 760px);
+  justify-content: center;
+}
+
 /* ---- Left: preview card / gallery ---- */
 .item-detail-left {
   min-width: 0;

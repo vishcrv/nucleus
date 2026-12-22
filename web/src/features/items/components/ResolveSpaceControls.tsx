@@ -138,7 +138,7 @@ export function ResolveSpaceControls({
             if (!autoOpenPicker) setPickerOpen(false);
           }}
           onClose={closePicker}
-          player={autoOpenPicker ? overlayPlayer : undefined}
+          player={overlayPlayer}
           preview={
             autoOpenPicker ? (
               <>
@@ -171,7 +171,9 @@ export function ResolveSpaceControls({
                   </div>
                 )}
               </>
-            ) : undefined
+            ) : (
+              overlayPreview
+            )
           }
           footer={
             <>

@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Layers, Plus } from "lucide-react";
 import { api } from "../../lib/api";
 import { optimisticList } from "../../lib/optimistic";
-import { buildSpaceMoveTargets } from "../../lib/moveTargets";
+import { buildSpaceMoveTargets, MAX_SPACE_DEPTH, spaceChain, spaceSubtree } from "../../lib/moveTargets";
 import { useDragReorder } from "../../lib/useDragReorder";
 import { SortDropdown } from "../../components/SortDropdown";
 import type { Folder, Item, Space } from "../../types";
@@ -99,15 +99,19 @@ export function SpaceDetailPage() {
     [folders],
   );
 
-  // Other top-level spaces this sub-space could be re-parented under, plus an
+  // Spaces a sub-space can be re-parented under: not itself or anything inside
+  // it, and only where its whole subtree still fits MAX_SPACE_DEPTH. Plus an
   // option to promote it back to top-level.
-  const subSpaceMoveTargets = useMemo(
-    () => [
-      { id: "__top__", name: "Top-level (no parent)" },
-      ...(spaces ?? []).filter((s) => !s.parent_space_id && s.id !== id),
-    ],
-    [spaces, id],
-  );
+  const canNest = spaceChain(spaces, id).length < MAX_SPACE_DEPTH;
+  const getSubSpaceMoveTargets = (sub: Space) => {
+    const inside = spaceSubtree(spaces, sub.id);
+    const insideIds = new Set(inside.map((s) => s.id));
+    const height = Math.max(...inside.map((s) => spaceChain(spaces, s.id).length)) - spaceChain(spaces, sub.id).length + 1;
+    const targets = buildSpaceMoveTargets(spaces).filter(
+      (s) => !insideIds.has(s.id) && s.id !== id && spaceChain(spaces, s.id).length + height <= MAX_SPACE_DEPTH,
+    );
+    return [{ id: "__top__", name: "Top-level (no parent)" }, ...targets];
+  };
 
   const moveSubSpaceMutation = useMutation({
     mutationFn: ({ subSpaceId, parentSpaceId }: { subSpaceId: string; parentSpaceId: string | null }) =>
@@ -454,7 +458,7 @@ export function SpaceDetailPage() {
                 <Layers size={16} /> Group by folder
               </button>
             )}
-            {!space?.parent_space_id && (
+            {canNest && (
               <button
                 type="button"
                 className="btn-secondary btn-sm"
@@ -474,12 +478,12 @@ export function SpaceDetailPage() {
         </div>
       </header>
 
-      {!space?.parent_space_id && (
+      {canNest && (
         <SubSpaceGrid
           subSpaces={orderedSubSpaces}
           onRename={setEditingSubSpace}
           onDelete={setDeletingSubSpace}
-          moveTargets={subSpaceMoveTargets}
+          getMoveTargets={getSubSpaceMoveTargets}
           onMove={(subSpace, targetId) =>
             moveSubSpaceMutation.mutate({
               subSpaceId: subSpace.id,

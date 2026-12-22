@@ -4,6 +4,7 @@ import { api } from "../../../lib/api";
 import type { Item } from "../../../types";
 import { PlatformBadge } from "../../items/components/PlatformBadge";
 import { ThumbImage } from "../../items/components/ThumbImage";
+import { ItemPlayer } from "../../items/components/ItemPlayer";
 import { ResolveSpaceControls, type ResolveAction } from "../../items/components/ResolveSpaceControls";
 import { formatRelativeTime } from "../../../lib/relativeTime";
 import "./PendingItemCard.css";
@@ -25,6 +26,7 @@ export function PendingItemCard({ item, resolving, onResolve, onRetry, onDelete 
         <ThumbImage
           src={item.thumbnail}
           alt={item.caption ? item.caption.slice(0, 80) : `${item.platform} preview`}
+          link={item.url}
         />
         <PlatformBadge platform={item.platform} url={item.url ?? ""} />
         <button
@@ -71,6 +73,8 @@ export function PendingItemCard({ item, resolving, onResolve, onRetry, onDelete 
           spaces={spaces ?? []}
           disabled={resolving}
           onResolve={onResolve}
+          overlayPlayer={<ItemPlayer item={item} />}
+          overlayPreview={<p className="resolve-modal-caption">{item.caption ?? "No caption"}</p>}
         />
       </div>
     </div>

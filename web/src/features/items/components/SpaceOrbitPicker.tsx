@@ -136,12 +136,29 @@ export function SpaceOrbitPicker({ spaces, submitting, onPick }: SpaceOrbitPicke
     return () => stage.removeEventListener("wheel", onWheel);
   }, [count]);
 
-  function handleKeyDown(e: React.KeyboardEvent) {
-    if (e.key === "Enter" && nodes[highlight]) {
+  // Keyboard, page-wide while the wheel is up: ←/→ step like the scroll wheel,
+  // Enter commits. Ignored while typing or when a button has focus (its own
+  // Enter/Space already clicks it).
+  const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  keyRef.current = (e) => {
+    const t = e.target as HTMLElement | null;
+    if (t?.closest("input, textarea, button, select, [contenteditable='true']")) return;
+    if (e.ctrlKey || e.shiftKey || e.altKey || e.metaKey) return; // chords are Sort-all's prev/next
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+      e.preventDefault();
+      const step = e.key === "ArrowRight" ? 1 : -1;
+      setHighlight((h) => (h + step + count) % count);
+    } else if (e.key === "Enter" && !submitting && nodes[highlight]) {
       e.preventDefault();
       activate(nodes[highlight]);
     }
-  }
+  };
+  useEffect(() => {
+    if (count === 0) return;
+    const onKey = (e: KeyboardEvent) => keyRef.current(e);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [count]);
 
   // Clicking anywhere in the stage (the hub, the gaps between wedges) commits
   // whichever node scrolling last highlighted — no need to land a precise
@@ -170,7 +187,6 @@ export function SpaceOrbitPicker({ spaces, submitting, onPick }: SpaceOrbitPicke
         ref={stageRef}
         onClick={handleStageClick}
         tabIndex={0}
-        onKeyDown={handleKeyDown}
         role="listbox"
         aria-activedescendant={highlighted ? `orbit-node-${highlighted.id}` : undefined}
       >

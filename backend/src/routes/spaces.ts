@@ -41,16 +41,40 @@ function parsePattern(value: string | null | undefined): string | null {
   return value;
 }
 
-// Human-readable "Parent > Child" path for a space, or null if spaceId is null/unresolved.
+// Space › Sub › Sub-sub. The wheel drills any depth; 3 keeps sorting to a few clicks.
+export const MAX_SPACE_DEPTH = 3;
+
+// Ancestors from the space itself up to its root (self first).
+function ancestry(spaceId: string): Space[] {
+  return db
+    .prepare(
+      `WITH RECURSIVE up(id, parent_space_id, lvl) AS (
+         SELECT id, parent_space_id, 0 FROM spaces WHERE id = ?
+         UNION ALL SELECT s.id, s.parent_space_id, up.lvl + 1 FROM spaces s JOIN up ON s.id = up.parent_space_id
+       )
+       SELECT spaces.* FROM up JOIN spaces ON spaces.id = up.id ORDER BY up.lvl`,
+    )
+    .all(spaceId) as Space[];
+}
+
+// The space plus every space nested under it, with its level (self = 1).
+function subtree(spaceId: string): { id: string; lvl: number }[] {
+  return db
+    .prepare(
+      `WITH RECURSIVE down(id, lvl) AS (
+         SELECT id, 1 FROM spaces WHERE id = ?
+         UNION ALL SELECT s.id, down.lvl + 1 FROM spaces s JOIN down ON s.parent_space_id = down.id
+       )
+       SELECT id, lvl FROM down`,
+    )
+    .all(spaceId) as { id: string; lvl: number }[];
+}
+
+// Human-readable "Parent > Child > Grandchild" path, or null if spaceId is null/unresolved.
 export function getSpacePath(spaceId: string | null): string | null {
   if (!spaceId) return null;
-  const space = db.prepare("SELECT * FROM spaces WHERE id = ?").get(spaceId) as Space | undefined;
-  if (!space) return null;
-  if (!space.parent_space_id) return space.name;
-  const parent = db.prepare("SELECT name FROM spaces WHERE id = ?").get(space.parent_space_id) as
-    | { name: string }
-    | undefined;
-  return parent ? `${parent.name} > ${space.name}` : space.name;
+  const chain = ancestry(spaceId);
+  return chain.length ? chain.reverse().map((s) => s.name).join(" > ") : null;
 }
 
 export function findOrCreateSpaceByName(name: string): Space {
@@ -132,8 +156,8 @@ spaces.post("/", async (c) => {
     if (!parent) {
       throw new ApiError(400, "invalid_parent_space_id", "parent_space_id does not reference an existing space");
     }
-    if (parent.parent_space_id !== null) {
-      throw new ApiError(400, "nesting_too_deep", "Sub-spaces cannot have their own sub-spaces");
+    if (ancestry(parent.id).length >= MAX_SPACE_DEPTH) {
+      throw new ApiError(400, "nesting_too_deep", `Spaces nest at most ${MAX_SPACE_DEPTH} levels deep`);
     }
     parentSpaceId = parent.id;
   }
@@ -200,12 +224,13 @@ spaces.patch("/:id", async (c) => {
       if (!parent) {
         throw new ApiError(400, "invalid_parent_space_id", "parent_space_id does not reference an existing space");
       }
-      if (parent.parent_space_id !== null) {
-        throw new ApiError(400, "nesting_too_deep", "Sub-spaces cannot have their own sub-spaces");
+      const below = subtree(id);
+      if (below.some((s) => s.id === parent.id)) {
+        throw new ApiError(400, "invalid_parent_space_id", "A space can't move inside its own sub-space");
       }
-      const hasChildren = db.prepare("SELECT id FROM spaces WHERE parent_space_id = ? LIMIT 1").get(id);
-      if (hasChildren) {
-        throw new ApiError(400, "nesting_too_deep", "A space with its own sub-spaces can't become a sub-space");
+      const height = Math.max(...below.map((s) => s.lvl));
+      if (ancestry(parent.id).length + height > MAX_SPACE_DEPTH) {
+        throw new ApiError(400, "nesting_too_deep", `Spaces nest at most ${MAX_SPACE_DEPTH} levels deep`);
       }
       parentSpaceId = parent.id;
     } else {
@@ -253,10 +278,7 @@ spaces.delete("/:id", (c) => {
   }
 
   const deleteSpace = db.transaction((spaceId: string) => {
-    const subSpaceIds = (
-      db.prepare("SELECT id FROM spaces WHERE parent_space_id = ?").all(spaceId) as { id: string }[]
-    ).map((r) => r.id);
-    const allIds = [spaceId, ...subSpaceIds];
+    const allIds = subtree(spaceId).map((r) => r.id);
     for (const sid of allIds) {
       db.prepare(
         "UPDATE items SET space_id = NULL, folder_id = NULL, status = 'pending_space' WHERE space_id = ?",

@@ -51,6 +51,7 @@ export function ItemCard({
           <ThumbImage
             src={thumbnail}
             alt={item.caption ? item.caption.slice(0, 80) : `${item.platform} preview`}
+            link={item.url}
           />
           {!isNote && <PlatformBadge platform={item.platform} url={item.url ?? ""} />}
           {archived && <span className="item-card-archived-badge">Archived</span>}

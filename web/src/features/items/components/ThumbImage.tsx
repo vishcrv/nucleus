@@ -1,17 +1,22 @@
 import { useState } from "react";
 import { ImageOff } from "lucide-react";
 import { BASE_URL } from "../../../lib/api";
+import { getInstagramEmbedUrl } from "../../../lib/instagram";
 import "./ThumbImage.css";
 
 interface ThumbImageProps {
   src: string | null;
   alt: string;
+  /** The item's link: an Instagram post with no scraped thumbnail shows its live embed instead. */
+  link?: string | null;
 }
 
-export function ThumbImage({ src, alt }: ThumbImageProps) {
+export function ThumbImage({ src, alt, link }: ThumbImageProps) {
   const [failed, setFailed] = useState(false);
 
   if (!src || failed) {
+    const embed = link ? getInstagramEmbedUrl(link) : null;
+    if (embed) return <iframe className="thumb-embed" src={embed} title={alt} loading="lazy" tabIndex={-1} />;
     return (
       <div className="thumb-fallback">
         <ImageOff size={22} />
