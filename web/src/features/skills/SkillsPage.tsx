@@ -265,7 +265,7 @@ export function SkillsPage() {
                   type="button"
                   className={`triage-nav-item${tag === t ? " is-on" : ""}`}
                   aria-pressed={tag === t}
-                  onClick={() => go({ tag: tag === t ? null : t, plugin: pluginFilter })}
+                  onClick={() => go({ tag: tag === t ? null : t })}
                 >
                   <i className="tag-dot" style={{ background: tagColor(t) }} />
                   <span>{t}</span>
@@ -528,7 +528,7 @@ export function SkillsPage() {
                         type="button"
                         className={`overview-card${tag === t ? " is-on" : ""}`}
                         style={{ "--tag": tagColor(t) } as React.CSSProperties}
-                        onClick={() => go({ tag: t, plugin: pluginFilter })}
+                        onClick={() => go({ tag: t })}
                       >
                         <b>{t}</b>
                         <span className="overview-count">{viewTags.get(t)!.length}</span>
