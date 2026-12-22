@@ -68,9 +68,17 @@
   border-radius: 4px;
 }
 
-.sidebar-icon:hover:not(:disabled) {
+.sidebar-icon:hover:not(:disabled),
+.sidebar-icon:focus-visible,
+.sidebar-avatar-row:focus-visible {
   background: var(--nc-hover);
   color: var(--nc-text-secondary);
+}
+
+/* Keyboard focus shows as the hover fill, not the browser's focus ring. */
+.sidebar-icon:focus,
+.sidebar-avatar-row:focus {
+  outline: none;
 }
 
 .sidebar-icon:disabled {
