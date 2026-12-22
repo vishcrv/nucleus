@@ -4,12 +4,13 @@ import { join, relative, resolve, sep } from "node:path";
 import { Hono } from "hono";
 import { ApiError } from "../lib/errors.js";
 
-// Real Claude Code skills, read straight from disk — no copy in the database.
-// Active:   ~/.claude/skills/<name>/SKILL.md
-// Archived: ~/.claude/skills-archive/<name>/  (Claude Code only scans skills/, so moving it hides it)
+// Real skills, read straight from disk — no copy in the database.
+// Active:   ~/.agents/skills/<name>/SKILL.md
+// Archived: ~/.agents/skills-archive/<name>/
 const CLAUDE_DIR = join(homedir(), ".claude");
-const SKILLS_DIR = join(CLAUDE_DIR, "skills");
-const ARCHIVE_DIR = join(CLAUDE_DIR, "skills-archive");
+const AGENTS_DIR = join(homedir(), ".agents");
+const SKILLS_DIR = join(AGENTS_DIR, "skills");
+const ARCHIVE_DIR = join(AGENTS_DIR, "skills-archive");
 const PLUGINS_DIR = join(CLAUDE_DIR, "plugins");
 
 export const skills = new Hono();
@@ -30,7 +31,8 @@ function parseFrontmatter(raw: string): { meta: Record<string, string>; body: st
       while (i + 1 < lines.length && /^\s+\S/.test(lines[i + 1])) parts.push(lines[++i].trim());
       value = parts.join(value.startsWith("|") ? "\n" : " ");
     }
-    meta[kv[1]] = value.replace(/^(["'])([\s\S]*)\1$/, "$2");
+    const unquoted = value.replace(/^(["'])([\s\S]*)\1$/, "$2");
+    meta[kv[1]] = value.startsWith('"') ? unquoted.replace(/\\"/g, '"').replace(/\\\\/g, "\\") : unquoted;
   }
   return { meta, body: raw.slice(m[0].length) };
 }
@@ -74,7 +76,7 @@ function listSkills(root: string, archived: boolean) {
   if (!existsSync(root)) return [];
   const tags = readTags();
   return readdirSync(root, { withFileTypes: true })
-    .filter((e) => e.isDirectory())
+    .filter((e) => e.isDirectory() || e.isSymbolicLink())
     .map((e) => skillSummary(root, e.name, archived, tags))
     .filter((s): s is NonNullable<typeof s> => s !== null)
     .sort((a, b) => a.name.localeCompare(b.name));
@@ -129,7 +131,25 @@ skills.put("/:name", async (c) => {
   }
   copyFileSync(file, `${file}.bak`);
   writeFileSync(file, body.raw, "utf8");
-  return c.json(skillDetail(file, name, false));
+
+  // `name:` in the frontmatter is the skill's identity: if it changed, the folder (and its tags) follow.
+  const newName = parseFrontmatter(body.raw).meta.name?.trim();
+  if (!newName || newName === name) return c.json(skillDetail(file, name, false));
+  if (!/^[\w][\w.-]*$/.test(newName)) {
+    throw new ApiError(422, "invalid_name", `Saved, but "${newName}" can't be a folder name, so the skill kept "${name}".`);
+  }
+  const to = join(SKILLS_DIR, newName);
+  if (existsSync(to)) {
+    throw new ApiError(422, "exists", `Saved, but a skill named "${newName}" already exists, so this one kept "${name}".`);
+  }
+  renameSync(join(SKILLS_DIR, name), to);
+  const all = readTags();
+  if (all[name]) {
+    all[newName] = all[name];
+    delete all[name];
+    writeFileSync(TAGS_FILE, JSON.stringify(all, null, 2), "utf8");
+  }
+  return c.json(skillDetail(join(to, "SKILL.md"), newName, false));
 });
 
 skills.put("/:name/tags", async (c) => {

@@ -1,12 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Archive, ArchiveRestore, FileText, Pencil, Save, X } from "lucide-react";
 import { api } from "../../../lib/api";
 import { NoteEditor } from "../../items/components/NoteEditor";
 import { SkillDescription } from "./SkillProse";
 import { SkillTags } from "./SkillTags";
-import { applyEdits } from "../lib/skillPatch";
-import { formatModified, setDescription, splitFrontmatter } from "../lib/skillText";
+import { formatModified } from "../lib/skillText";
 import "../../items/components/ItemDetailModal.css";
 
 interface SkillPaneProps {
@@ -16,10 +15,12 @@ interface SkillPaneProps {
   onDirtyChange: (dirty: boolean) => void;
   /** Called after archive/unarchive so the page can move on. */
   onMoved: () => void;
+  /** Called when saving changed the skill's `name:`, so the page can follow it. */
+  onRenamed: (name: string) => void;
   knownTags: string[];
 }
 
-export function SkillPane({ name, archived, onDirtyChange, onMoved, knownTags }: SkillPaneProps) {
+export function SkillPane({ name, archived, onDirtyChange, onMoved, onRenamed, knownTags }: SkillPaneProps) {
   const queryClient = useQueryClient();
   const { data: skill, isLoading, isError } = useQuery({
     queryKey: ["skill", name, archived],
@@ -27,32 +28,23 @@ export function SkillPane({ name, archived, onDirtyChange, onMoved, knownTags }:
   });
 
   const [editing, setEditing] = useState(false);
-  const [description, setDesc] = useState("");
-  const [current, setCurrent] = useState<string | null>(null);
-  // What the editor itself produced for the untouched body: the reference edits are measured against.
-  const baseline = useRef<string | null>(null);
-  // Bumped to remount the editor (after save / discard) so it re-reads the body.
-  const [epoch, setEpoch] = useState(0);
+  // The whole SKILL.md as plain text: edited and saved verbatim, never round-tripped through the rich editor.
+  const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   function startEditing() {
     if (!skill) return;
-    setDesc(skill.description);
-    setCurrent(null);
+    setText(skill.raw);
     setError(null);
     setEditing(true);
   }
 
   function stopEditing() {
     setEditing(false);
-    setCurrent(null);
     setError(null);
-    setEpoch((e) => e + 1);
   }
 
-  const bodyEdited = current !== null && current !== baseline.current;
-  const descEdited = !!skill && description !== skill.description;
-  const dirty = editing && (bodyEdited || descEdited);
+  const dirty = editing && !!skill && text !== skill.raw;
 
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
   useEffect(() => () => onDirtyChange(false), [onDirtyChange]);
@@ -60,27 +52,22 @@ export function SkillPane({ name, archived, onDirtyChange, onMoved, knownTags }:
   const save = useMutation({
     mutationFn: () => {
       if (!skill) throw new Error("no skill");
-      const { fm, body } = splitFrontmatter(skill.raw);
-      // Only the lines the user changed are rewritten; everything else stays exactly as it was on disk.
-      const nextBody = bodyEdited ? applyEdits(body, baseline.current ?? "", current ?? "") : body;
-      if (nextBody === null) throw new Error("PATCH_FAILED");
-      const nextFm = descEdited ? setDescription(fm, description) : fm;
-      return api.saveSkill(name, nextFm + nextBody, skill.mtime);
+      return api.saveSkill(name, text, skill.mtime);
     },
     onSuccess: (saved) => {
-      queryClient.setQueryData(["skill", name, false], saved);
+      queryClient.setQueryData(["skill", saved.name, false], saved);
       queryClient.invalidateQueries({ queryKey: ["skills"] });
       setEditing(false);
-      setCurrent(null);
       setError(null);
-      setEpoch((e) => e + 1);
+      // The list, title and selection all key off the name, so a rename in the frontmatter moves them together.
+      if (saved.name !== name) onRenamed(saved.name);
     },
     onError: (e) =>
       setError(
-        String(e).includes("PATCH_FAILED")
-          ? "Couldn't place that edit safely in the file, so nothing was saved. Try a smaller edit."
-          : String(e).includes("409")
-            ? "This skill changed on disk since you opened it. Close and reopen it, then redo your edit."
+        String(e).includes("409")
+          ? "This skill changed on disk since you opened it. Close and reopen it, then redo your edit."
+          : String(e).includes("422")
+            ? "Saved, but the new name in the frontmatter is invalid or already taken, so the skill kept its old name."
             : "Couldn't save. Is the backend running?",
       ),
   });
@@ -155,26 +142,22 @@ export function SkillPane({ name, archived, onDirtyChange, onMoved, knownTags }:
       {error && <p className="skill-note is-error">{error}</p>}
 
       {editing ? (
-        <label className="skill-field">
-          <span>Description</span>
-          <textarea value={description} rows={3} onChange={(e) => setDesc(e.target.value.replace(/[\r\n]+/g, " "))} />
-        </label>
-      ) : (
-        <SkillDescription description={skill.description} />
-      )}
-
-      <div className="note-card skill-editor-card">
-        <NoteEditor
-          key={epoch}
-          value={skill.body}
-          editable={editing}
-          onChange={setCurrent}
-          onBaseline={(md) => {
-            baseline.current = md;
-          }}
-          placeholder="Skill instructions…"
+        <textarea
+          className="skill-raw"
+          value={text}
+          spellCheck={false}
+          autoFocus
+          onChange={(e) => setText(e.target.value)}
+          aria-label="SKILL.md"
         />
-      </div>
+      ) : (
+        <>
+          <SkillDescription description={skill.description} />
+          <div className="note-card skill-editor-card">
+            <NoteEditor key={skill.mtime} value={skill.body} editable={false} onChange={() => {}} />
+          </div>
+        </>
+      )}
 
       {!editing && skill.files.length > 1 && (
         <details className="skill-files">

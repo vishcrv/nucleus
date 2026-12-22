@@ -21,12 +21,48 @@ Drop a URL in (via the web app or the browser extension) and Nucleus:
    tags for everything else. If a site blocks scraping and no caption comes back,
    the URL's own hostname and path words are used as a fallback signal.
 3. Caches Instagram thumbnails locally, since their CDN URLs expire.
-4. Asks an LLM which of your existing spaces (or sub-spaces, or a folder within one)
-   the item belongs in. If nothing fits confidently, the item is parked as **pending**
-   for you to file manually.
+4. Parks the item as **pending**. There is no inline LLM call any more
+   (`classifySpace` is a no-op); you sort pending items yourself in the app, or an
+   external Claude Code subagent resolves them through the API (see `CLAUDE.md`).
 
 Everything runs on localhost. There's no login, no multi-user support, and no cloud
 sync. It's built for one person's bookmarks.
+
+## Current state: `personal-only` branch
+
+This README describes the **`personal-only`** branch, the personal build that runs on
+localhost. It differs from `main`:
+
+- **Auto mode removed.** No automatic sorting on save.
+- **Graph view hidden.** Unlinked from the sidebar and routes (the code still lives on `main`).
+- **Note editor.** Opening an item shows the preview on the left (playable YouTube and
+  Instagram, rename the title any time) and an Obsidian-dark TipTap note card on the
+  right (bullets, checklists, tables, markdown in and out).
+- **Batch link sorting.** Paste several links (e.g. WhatsApp text) in the search bar and
+  they all queue in **Pending**. Each opens as wheel, then card (player and note), then
+  confirm. A **Sort all** button runs the whole queue; there is a discard (bin) per item,
+  and the outer page doesn't scroll while the wheel is open.
+- **Hierarchical "Move to space".** Opens inside the item's current space (with its
+  sub-spaces and "Lounge"), has a back button, and search reaches every space.
+- **Settings.** The About tab was replaced by a **Shortcuts** tab.
+- **Skills page** (details below).
+
+### Skills page
+
+Maps the real Claude Code skills on the machine running the backend (so it is
+local-only; it can't be deployed to the cloud):
+
+- **Skills:** `~/.claude/skills/<name>/SKILL.md`. Rendered read-only in the rich editor;
+  **Edit** opens the whole `SKILL.md` as plain text and saves it verbatim (a
+  `SKILL.md.bak` is written first, and a save is refused if the file changed on disk).
+  Changing `name:` in the frontmatter renames the folder and everything on the page.
+- **Plugins:** installed Claude Code plugins and their skills, read-only.
+- **Archived:** archiving moves the folder to `~/.claude/skills-archive/`, which hides it
+  from Claude Code; unarchive moves it back.
+- **Tags:** add tags to a skill and filter the list by tag. Stored in
+  `~/.claude/nucleus-skill-tags.json`, never inside `SKILL.md`.
+- New skills Claude creates appear on their own (refetch every 15s and on focus).
+- The page fits the screen: the list and the open skill scroll independently.
 
 ## Architecture
 
@@ -39,7 +75,6 @@ flowchart LR
     media["backend/media/\ncached thumbnails"]
     apify["Apify\n(Instagram scraper)"]
     og["Open Graph fetch\n(generic web pages)"]
-    llm["Azure OpenAI\n(OpenAI SDK, deployment = MODEL)"]
 
     ext -- "POST /api/save" --> api
     web -- "fetch via lib/api.ts" --> api
@@ -47,7 +82,6 @@ flowchart LR
     api -- "cacheImage()" --> media
     api -- "fetchCaption(): Instagram" --> apify
     api -- "fetchCaption(): other URLs" --> og
-    api -- "classifySpace()" --> llm
     api -- "/media/*" --> web
 ```
 
@@ -56,6 +90,10 @@ Caddy is an optional local reverse proxy in front of the web app and API (see
 the diagram above, since the app works the same without it.
 
 ## Save pipeline
+
+> **Stale on this branch:** the classify step below (and the LLM / token-optimization
+> sections) describe the old inline LLM call, which is gone. `classifySpace` is a no-op and
+> items always land pending. The rest of the pipeline is accurate.
 
 Everything below happens inside a single `POST /api/save` call
 (`backend/src/routes/save.ts`, orchestrating `backend/src/core/`):
@@ -146,7 +184,7 @@ Re-run the comparison yourself with `backend/scripts/eval-classify.ts` and
 | Frontend  | React 19, Vite 8, TypeScript, react-router-dom, TanStack Query |
 | Backend   | Node.js, Hono, TypeScript (ESM) |
 | Database  | SQLite (`better-sqlite3`) |
-| LLM       | OpenAI SDK against an OpenAI-compatible endpoint (Azure OpenAI) |
+| Editor    | TipTap v3 (notes and skill viewing), markdown in and out |
 | Scraping  | Apify (Instagram), Open Graph fetch (generic web) |
 | Extension | Chrome MV3, one-click "Save to Nucleus" |
 | Proxy     | Caddy (optional, local reverse proxy for `nucleus.local`) |
@@ -159,7 +197,7 @@ backend/      Hono API + SQLite. Entry point: src/index.ts
     db/         schema.sql (source of truth) + migrate.ts (also backs up nucleus.db on boot)
     core/       save pipeline steps: detectPlatform, fetchCaption, cacheImage,
                 classifySpace, buildClassifierInput, splitCaption, urlUtils
-    routes/     save, spaces, folders, items, settings, skills
+    routes/     save, spaces, folders, items, settings, skills (+ plugins)
     lib/        shared error handling
   scripts/      eval + audit scripts (eval-classify, show-compact, audit-persistence, ...)
   media/        cached preview images, served at /media/*  (gitignored)
@@ -308,7 +346,7 @@ work whether or not the proxy is running).
 
 - `backend/src/db/schema.sql` is the source of truth for the database; `migrate.ts`
   applies it idempotently on every boot, and writes a `nucleus.db.bak` snapshot first.
-- Save-pipeline failures (a dead Apify call, a bad fetch, an LLM error) are non-fatal.
+- Save-pipeline failures (a dead Apify call, a bad fetch) are non-fatal.
   The item still saves, just with whatever fields it managed to collect.
 - No test framework is configured. Web linting: `cd web && npm run lint` (oxlint).
   Several `backend/scripts/*.ts` files double as manual verification/audit tools.

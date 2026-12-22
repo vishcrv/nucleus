@@ -187,6 +187,7 @@ export function SkillsPage() {
               archived={tab === "archived"}
               onDirtyChange={onDirtyChange}
               onMoved={() => setSelected(null)}
+              onRenamed={setSelected}
               knownTags={knownTags}
             />
           ) : (
