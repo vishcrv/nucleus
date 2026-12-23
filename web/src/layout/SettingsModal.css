@@ -152,6 +152,12 @@
   margin-top: 10px;
 }
 
+.settings-hint {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--nc-muted);
+}
+
 .settings-dim-field input[type="range"] {
   width: 100%;
   height: auto;

@@ -136,6 +136,28 @@ function AnalyticsTab() {
   );
 }
 
+// Press and hold a wallpaper slider: the app hides and only the wallpaper shows.
+function useWallpaperPreview() {
+  const [held, setHeld] = useState<string | null>(null);
+  useEffect(() => {
+    if (!held) return;
+    const root = document.documentElement.classList;
+    root.add("is-wallpaper-preview");
+    const release = () => setHeld(null);
+    window.addEventListener("pointerup", release);
+    window.addEventListener("pointercancel", release);
+    return () => {
+      root.remove("is-wallpaper-preview");
+      window.removeEventListener("pointerup", release);
+      window.removeEventListener("pointercancel", release);
+    };
+  }, [held]);
+  return {
+    held,
+    hold: (name: string) => ({ onPointerDown: () => setHeld(name) }),
+  };
+}
+
 function PreferencesTab() {
   const queryClient = useQueryClient();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -150,6 +172,7 @@ function PreferencesTab() {
 
   const [dim, setDim] = useSliderSetting("wallpaper_dim", DEFAULT_DIM);
   const [blur, setBlur] = useSliderSetting("wallpaper_blur", 0);
+  const preview = useWallpaperPreview();
 
   const uploadMutation = useMutation({
     mutationFn: (file: File) => api.uploadWallpaper(file),
@@ -214,7 +237,7 @@ function PreferencesTab() {
         <input ref={inputRef} type="file" accept="image/*" hidden onChange={handleFile} />
       </div>
 
-      <label className="modal-field settings-dim-field">
+      <label className={`modal-field settings-dim-field${preview.held === "brightness" ? " is-held" : ""}`}>
         <span className="modal-label">Brightness {Math.round((1 - dim) * 100)}%</span>
         <input
           type="range"
@@ -222,14 +245,17 @@ function PreferencesTab() {
           max={1}
           step={0.01}
           value={1 - dim}
+          {...preview.hold("brightness")}
           onChange={(e) => setDim(1 - Number(e.target.value))}
         />
       </label>
 
-      <label className="modal-field settings-dim-field">
+      <label className={`modal-field settings-dim-field${preview.held === "blur" ? " is-held" : ""}`}>
         <span className="modal-label">Blur {blur}px</span>
-        <input type="range" min={0} max={MAX_BLUR} step={1} value={blur} onChange={(e) => setBlur(Number(e.target.value))} />
+        <input type="range" min={0} max={MAX_BLUR} step={1} value={blur} {...preview.hold("blur")} onChange={(e) => setBlur(Number(e.target.value))} />
       </label>
+
+      <p className="settings-hint">Hold a slider to preview the wallpaper without the app.</p>
     </div>
   );
 }

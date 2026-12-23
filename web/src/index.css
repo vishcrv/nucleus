@@ -58,7 +58,6 @@
 
 body {
   margin: 0;
-  background-color: #050505;
   color: var(--nc-text);
   font-family: var(--nc-font-sans);
   min-height: 100svh;
@@ -79,6 +78,17 @@ body::before {
     var(--nc-wallpaper-url, url('/assets/bg.webp')) center center / cover no-repeat;
   filter: blur(var(--nc-wallpaper-blur, 0px));
   pointer-events: none;
+}
+
+/* Wallpaper preview: while a wallpaper slider is held, every bit of UI goes
+   away except that slider, so you see the background on its own. visibility
+   (unlike opacity) can be switched back on for a descendant. */
+html.is-wallpaper-preview #root {
+  visibility: hidden;
+}
+
+html.is-wallpaper-preview .settings-dim-field.is-held {
+  visibility: visible;
 }
 
 /* Form controls don't inherit the page font by default (browser UA style) —
