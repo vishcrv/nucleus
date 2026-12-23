@@ -17,3 +17,19 @@ export function tagColor(tag: string): string {
   for (const c of tag) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return TAG_COLORS[h % TAG_COLORS.length];
 }
+
+/** Copies text. The app runs on plain http://nucleus.local, which isn't a secure
+ *  context, so navigator.clipboard is undefined there; fall back to execCommand. */
+export function copyText(text: string) {
+  if (navigator.clipboard) return void navigator.clipboard.writeText(text).catch(() => {});
+  const prev = document.activeElement as HTMLElement | null;
+  const el = document.createElement("textarea");
+  el.value = text;
+  el.style.position = "fixed";
+  el.style.opacity = "0";
+  document.body.append(el);
+  el.select();
+  document.execCommand("copy");
+  el.remove();
+  prev?.focus();
+}

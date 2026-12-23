@@ -6,7 +6,7 @@ import type { PluginInfo, PluginSkillRef } from "../../types";
 import { SkillPane } from "./components/SkillPane";
 import { PluginSkillPane } from "./components/PluginSkillPane";
 import { PluginToggle } from "./components/PluginToggle";
-import { splitDescription, tagColor } from "./lib/skillText";
+import { copyText, splitDescription, tagColor } from "./lib/skillText";
 import { useSkillBulk } from "./lib/useSkillBulk";
 import "./SkillsPage.css";
 
@@ -208,7 +208,7 @@ export function SkillsPage() {
       else if (e.key === "h" && !current.archived) run([current.key], current.hidden ? "unhide" : "hide", current.hidden ? "Unhidden" : "Hidden");
       else if (e.key === "e" && !current.plugin) run([current.key], current.archived ? "unarchive" : "archive", current.archived ? "Unarchived" : "Archived");
       else if (e.key === "c") {
-        navigator.clipboard?.writeText(`/${current.key}`).catch(() => {});
+        copyText(`/${current.key}`);
         setNotice(`Copied /${current.key}`);
       } else if (e.key === "t") {
         e.preventDefault();

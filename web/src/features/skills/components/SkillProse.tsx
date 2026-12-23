@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { NoteEditor } from "../../items/components/NoteEditor";
-import { splitDescription } from "../lib/skillText";
+import { copyText, splitDescription } from "../lib/skillText";
 import "../../items/components/ItemDetailModal.css";
 
 /** The description, set apart and easy to read: what the skill does, then when Claude reaches for it. */
@@ -43,7 +43,7 @@ export function SkillUse({ command }: { command: string }) {
           type="button"
           className={`skill-invoke${copied ? " is-copied" : ""}`}
           onClick={() => {
-            navigator.clipboard?.writeText(command).catch(() => {});
+            copyText(command);
             setCopied(true);
             setTimeout(() => setCopied(false), 1200);
           }}
