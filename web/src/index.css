@@ -58,18 +58,27 @@
 
 body {
   margin: 0;
-  /* Fixed backdrop with a dark scrim so the wallpaper never washes out text;
-     glass surfaces (cards, sidebar, modals) blur this through. The URL/dim
-     custom properties are set on :root by the Settings wallpaper preference
-     (see layout/AppLayout.tsx); when unset, these fall back to the built-in
-     default background exactly as before. */
-  background:
-    linear-gradient(rgba(5, 5, 5, var(--nc-wallpaper-dim, 0.72)), rgba(5, 5, 5, var(--nc-wallpaper-dim, 0.72))),
-    var(--nc-wallpaper-url, url('/assets/bg.webp')) center center / cover no-repeat fixed;
   background-color: #050505;
   color: var(--nc-text);
   font-family: var(--nc-font-sans);
   min-height: 100svh;
+}
+
+/* Fixed wallpaper layer with a dark scrim so it never washes out text; glass
+   surfaces (cards, sidebar, modals) blur this through. It's a pseudo-element,
+   not a body background, so it can take filter: blur(). URL, dim and blur are
+   set on :root by the Settings wallpaper preferences (layout/AppLayout.tsx). */
+body::before {
+  content: "";
+  position: fixed;
+  /* Bleeds past the edges so a blurred wallpaper doesn't fade at the borders. */
+  inset: calc(var(--nc-wallpaper-blur, 0px) * -2);
+  z-index: -1;
+  background:
+    linear-gradient(rgba(5, 5, 5, var(--nc-wallpaper-dim, 0.72)), rgba(5, 5, 5, var(--nc-wallpaper-dim, 0.72))),
+    var(--nc-wallpaper-url, url('/assets/bg.webp')) center center / cover no-repeat;
+  filter: blur(var(--nc-wallpaper-blur, 0px));
+  pointer-events: none;
 }
 
 /* Form controls don't inherit the page font by default (browser UA style) —

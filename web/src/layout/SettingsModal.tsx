@@ -10,6 +10,25 @@ interface SettingsModalProps {
 }
 
 const DEFAULT_DIM = 0.72;
+const MAX_BLUR = 24;
+
+// A numeric setting driven by a slider: the query cache (and with it the live
+// wallpaper) updates on every move; the save waits until dragging pauses.
+function useSliderSetting(key: string, fallback: number) {
+  const queryClient = useQueryClient();
+  const { data } = useQuery({ queryKey: ["settings", key], queryFn: () => api.getSetting<number>(key) });
+  const [pending, setPending] = useState<number | null>(null);
+  useEffect(() => {
+    if (pending === null) return;
+    const t = setTimeout(() => api.setSetting(key, pending), 300);
+    return () => clearTimeout(t);
+  }, [key, pending]);
+  const set = (value: number) => {
+    setPending(value);
+    queryClient.setQueryData(["settings", key], { value });
+  };
+  return [data?.value ?? fallback, set] as const;
+}
 
 export function SettingsModal({ onClose }: SettingsModalProps) {
   const [tab, setTab] = useState<"shortcuts" | "analytics" | "preferences">("shortcuts");
@@ -125,26 +144,12 @@ function PreferencesTab() {
     queryKey: ["settings", "wallpaper"],
     queryFn: () => api.getSetting<string>("wallpaper"),
   });
-  const { data: dimSetting } = useQuery({
-    queryKey: ["settings", "wallpaper_dim"],
-    queryFn: () => api.getSetting<number>("wallpaper_dim"),
-  });
 
   const activePath = wallpaper?.value ?? null;
   const isCustomActive = !!activePath;
 
-  const [localDim, setLocalDim] = useState<number | null>(null);
-  const dim = localDim ?? dimSetting?.value ?? DEFAULT_DIM;
-
-  // Save the dim value 300ms after the user stops dragging; the query cache
-  // (and with it the live body background) is updated immediately below.
-  useEffect(() => {
-    if (localDim === null) return;
-    const t = setTimeout(() => {
-      api.setSetting("wallpaper_dim", localDim);
-    }, 300);
-    return () => clearTimeout(t);
-  }, [localDim]);
+  const [dim, setDim] = useSliderSetting("wallpaper_dim", DEFAULT_DIM);
+  const [blur, setBlur] = useSliderSetting("wallpaper_blur", 0);
 
   const uploadMutation = useMutation({
     mutationFn: (file: File) => api.uploadWallpaper(file),
@@ -166,11 +171,6 @@ function PreferencesTab() {
     if (file) uploadMutation.mutate(file);
   }
 
-  function handleDimChange(value: number) {
-    setLocalDim(value);
-    queryClient.setQueryData(["settings", "wallpaper_dim"], { value });
-  }
-
   return (
     <div className="settings-tab-body">
       <span className="modal-label">Wallpaper</span>
@@ -189,45 +189,47 @@ function PreferencesTab() {
           <span className="settings-wallpaper-label">Default</span>
         </button>
 
-        <button
-          type="button"
-          className={`settings-wallpaper-swatch${isCustomActive ? " is-active" : ""}`}
-          onClick={() => inputRef.current?.click()}
-          disabled={uploadMutation.isPending}
-        >
-          {activePath ? (
+        {activePath && (
+          <div className="settings-wallpaper-swatch is-active">
             <img src={`${BASE_URL}${activePath}`} alt="" />
-          ) : (
-            <span className="settings-wallpaper-placeholder">
-              <Upload size={18} />
-            </span>
-          )}
-          {isCustomActive && (
             <span className="settings-wallpaper-check">
               <Check size={14} />
             </span>
-          )}
-          <span className="settings-wallpaper-label">
-            {uploadMutation.isPending ? "Uploading…" : activePath ? "Custom" : "Upload…"}
+            <span className="settings-wallpaper-label">Custom</span>
+          </div>
+        )}
+
+        <button
+          type="button"
+          className="settings-wallpaper-swatch"
+          onClick={() => inputRef.current?.click()}
+          disabled={uploadMutation.isPending}
+        >
+          <span className="settings-wallpaper-placeholder">
+            <Upload size={18} />
           </span>
+          <span className="settings-wallpaper-label">{uploadMutation.isPending ? "Uploading…" : "Browse…"}</span>
         </button>
 
         <input ref={inputRef} type="file" accept="image/*" hidden onChange={handleFile} />
       </div>
 
-      {isCustomActive && (
-        <label className="modal-field settings-dim-field">
-          <span className="modal-label">Dim {Math.round(dim * 100)}%</span>
-          <input
-            type="range"
-            min={0}
-            max={1}
-            step={0.01}
-            value={dim}
-            onChange={(e) => handleDimChange(Number(e.target.value))}
-          />
-        </label>
-      )}
+      <label className="modal-field settings-dim-field">
+        <span className="modal-label">Brightness {Math.round((1 - dim) * 100)}%</span>
+        <input
+          type="range"
+          min={0}
+          max={1}
+          step={0.01}
+          value={1 - dim}
+          onChange={(e) => setDim(1 - Number(e.target.value))}
+        />
+      </label>
+
+      <label className="modal-field settings-dim-field">
+        <span className="modal-label">Blur {blur}px</span>
+        <input type="range" min={0} max={MAX_BLUR} step={1} value={blur} onChange={(e) => setBlur(Number(e.target.value))} />
+      </label>
     </div>
   );
 }

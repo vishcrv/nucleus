@@ -74,7 +74,7 @@ settings.get("/:key", (c) => {
   return c.json({ value: value ?? null });
 });
 
-const ALLOWED_SETTING_KEYS = new Set(["wallpaper", "spaces_divider_index"]);
+const ALLOWED_SETTING_KEYS = new Set(["wallpaper", "wallpaper_dim", "wallpaper_blur", "spaces_divider_index"]);
 
 settings.patch("/:key", async (c) => {
   const key = c.req.param("key");
