@@ -122,6 +122,8 @@ export function SkillsPage() {
       if (next.view) setView(next.view);
       setTagFilter(next.tag ?? null);
       setPluginFilter(next.plugin ?? null);
+      // Picking a tag starts clean: no leftover search narrowing it to nothing.
+      if (next.tag) setSearch("");
       setPicked(new Set());
       setCursorKey(null);
       lastIdx.current = 0;
